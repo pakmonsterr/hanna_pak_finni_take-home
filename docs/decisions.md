@@ -10,14 +10,14 @@ A running record of project decisions and why they were made.
 | D-002 | 2026-12-12 | Use Firebase for the database and hosting. | The interviewer recommended it, and it lets me show I can integrate different tools. |
 | D-003 | 2026-12-12 | Build the backend as a REST API on Cloud Functions for Firebase. The frontend only calls the API, and only the API touches the database. | It shows a clear frontend → API → backend flow. |
 | D-004 | 2026-12-12 | Use TypeScript for both the frontend and the Cloud Functions API. | It's feature-rich and catches type bugs at compile time instead of at runtime. |
-| D-005 | 2026-12-12 | Build the frontend as a React single-page app with Vite. | Vite reloads the app automatically as I make changes. |
+| D-005 | 2026-12-12 | Build the frontend as a React single-page app with Vite. | React is feature-rich and it's what I use at my job. Vite reloads the app automatically as I make changes. |
 | D-006 | 2026-12-12 | Use Mantine as the UI component library. | I'm already familiar with it, and it balances out-of-the-box features with customization. |
 | D-007 | 2026-12-12 | Use Firebase Data Connect (Postgres on Cloud SQL) as the database. | It supports partial-match search (e.g. finding "Smith" from "mit"), which Firestore can't do natively.\* |
 | D-008 | 2026-12-12 | Workflow: write one comprehensive site spec covering all behavior, then a phased implementation plan, then carry out the plan phase by phase. | A workflow I've used that works. It keeps me in the loop where it matters most (planning), and the build succeeds one step at a time, so there's less backtracking to find what broke. |
 | D-011 | 2026-12-12 | Keep the current status on the patient and log every status change in a `PatientStatusHistory` table. | Supports audit and history tracking. |
 | D-012 | 2026-12-12 | Patient rows get a UUID primary key, `createdAt`/`updatedAt` timestamps and soft delete via `deletedAt`. | UUIDs for security. Soft delete supports audit and history tracking. |
 | D-013 | 2026-12-12 | Support full create, view, edit and (soft) delete for patients, beyond the prompt's "enter and view". | Makes the app fuller and more realistic, and makes patient management easier. |
-| D-014 | 2026-12-12 | The patient list gets partial-match name search, status filter, sorting and pagination. | Makes the app fuller and more realistic, and makes patient management easier. |
+| D-014 | 2026-12-12 | The patient list gets partial-match name search, status filter, sorting and pagination. | Makes navigating the patient database easier. |
 | D-015 | 2026-12-12 | Search, filtering, sorting and pagination happen on the server: the API passes them to Postgres and returns one page at a time. | Scalability and security. |
 | D-016 | 2026-12-12 | Patient details are viewed and edited in a side drawer over the list, not on a separate page or in a modal. | Faster, and the list stays visible. Going back and forth to a separate page is annoying, and modals can get in the way of seeing other info on the page. |
 | D-017 | 2026-12-12 | Single-page layout: app title, an overview section (patient count and status breakdown donut), then the patient table. | No need to over-engineer. It keeps things simple and readable. |
@@ -41,5 +41,24 @@ A running record of project decisions and why they were made.
 | D-035 | 2026-12-12 | Add `docs/implemented/`: specs move there from `plans/` once they've been fully built. Theming is planned separately in `plans/UI-theming.md`, to tackle after base functionality. | `implemented/` separates plans still in progress from ones already carried out, which are archived there. Theming is cosmetic, not functional, so it waits until the base functionality is built. |
 | D-036 | 2026-12-12 | Deploy the backend to production (Phase 5) before building the frontend. The very first deploy may be run locally once if provisioning needs interactive confirmation. | Catches production backend issues earlier in development. |
 | D-037 | 2026-12-12 | API limits: 300 requests/minute/IP, 10 KB request bodies and 100-character search text. | Based on the data model and expected usage, with some room to spare. |
+| D-038 | 2026-12-12 | Duplicate check on create and edit. Same first name + last name + date of birth at the same address is rejected, even if the middle name differs. At a different address the app warns, and the provider can save anyway. | Namesakes can exist: different people with the same name and birthday who live at different addresses. |
+| D-039 | 2026-12-12 | Enforce "no exact duplicates" in the database with a unique `dedupeKey` column (set only while a patient is active), not just in the API's check. | Guards idempotency: two creates of the same patient should produce only one patient. |
+| D-040 | 2026-12-12 | Guard concurrent edits with optimistic locking: a `version` number per patient, and `409 EDIT_CONFLICT` when an edit is based on a stale version. | Stops providers from silently overwriting each other's changes, and is lighter than locking a record while it's being edited. |
 
 \* Firestore answers every query by reading one contiguous range of a sorted index, which keeps query speed tied to the number of results rather than the size of the collection. "Starts with" matches sit next to each other in that sorted order, so a range read finds them. "Contains" matches are scattered, which would need a full scan, and Firestore doesn't allow full scans. Postgres can scan the table or use a trigram index, so it supports `ILIKE '%mit%'` natively.
+
+## Assumptions
+
+- All patients are US residents, including US territories.
+- There's no minimum age for patients.
+- Every provider may see all patient data. No patients are hidden from particular providers.
+- Each patient has exactly one address. There are no separate home, mailing or billing addresses.
+- Patients can share a first name, last name and date of birth if they live at different addresses (e.g. namesakes). The app warns about these but allows them. An identical first name, last name, date of birth and address is treated as the same person and rejected (D-038).
+- Only fictional data is stored, so HIPAA compliance (e.g. BAAs, access audit logs) is out of scope.
+- Status can change in any direction, e.g. Churned → Active for a returning patient. There's no enforced order.
+- Soft-deleted patients can't be restored from the app. Recovery would be done directly in the database.
+- The app serves a single practice with one shared patient list. There's no separation between clinics or organizations.
+- Scale is small: a handful of providers and up to a few thousand patients.
+- Providers mainly use the app on desktop or laptop screens.
+- The interface is English-only.
+- Repeated create requests from network retries are rare at this scale. Disabling Save while saving covers double-clicks, and the duplicate guard catches the rest, so there are no idempotency keys.

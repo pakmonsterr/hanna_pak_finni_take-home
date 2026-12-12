@@ -24,6 +24,8 @@ Source of truth for the database schema. The database is Firebase Data Connect, 
 | `createdAt`  | Timestamp     | Yes      | Set when the row is created (D-012). |
 | `updatedAt`  | Timestamp     | Yes      | Set on every update (D-012). |
 | `deletedAt`  | Timestamp     | No       | Soft delete: if set, the patient is treated as deleted and hidden (D-012). |
+| `version`    | Int           | Yes      | Starts at 1 and goes up by 1 on every update. Used for optimistic locking (D-040). |
+| `dedupeKey`  | String        | No       | **Unique.** Normalized first name + last name + date of birth + address (lowercased, trimmed), set by the API while the patient is active and cleared on soft delete. Postgres rejects exact duplicates even when two saves race (D-039). |
 
 ### `PatientStatusHistory`
 
@@ -54,3 +56,5 @@ Patient 1 ──── * PatientStatusHistory
 - The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes. The patient update and the history insert happen together, so they can't drift apart.
 - Normal queries exclude rows where `deletedAt` is set.
 - `updatedAt` is set by the API on every update.
+- `version` goes up by 1 on every update. An update only applies if the version it was based on still matches.
+- `dedupeKey` is recomputed on every create and edit and cleared on soft delete. Because a unique column allows any number of NULLs, deleted patients never block re-adding the same person.

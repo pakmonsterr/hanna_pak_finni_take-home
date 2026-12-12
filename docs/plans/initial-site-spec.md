@@ -66,7 +66,7 @@ All input is treated as untrusted. The API enforces these rules even if the form
 **Requests**
 - Request bodies must match the expected shape exactly: unknown fields are rejected, and every field is type-checked.
 - Request body size is capped.
-- Query parameters are checked against allowlists: `sort` must be a known column, `order` must be `asc` or `desc`, `status` must be a valid status, and `searchMode` must be `name` or `address`.
+- Query parameters are checked against allowlists: `sort` must be a known column, `order` must be `asc` or `desc`, `status` must be a valid status, `searchMode` must be `name` or `address`, and `confirmDuplicate` may only be `true`.
 - `page` must be a positive integer, and `pageSize` must be 25, 50 or 100.
 - Search text is capped in length.
 
@@ -76,6 +76,29 @@ All input is treated as untrusted. The API enforces these rules even if the form
 
 **XSS (script injection)**
 - React escapes all rendered text by default. The app never uses `dangerouslySetInnerHTML`.
+
+### Duplicate patients (D-038)
+
+The API checks for duplicates whenever a patient is created or edited. It compares against non-deleted patients only.
+
+- **Match key:** first name + last name + date of birth. Names are compared case-insensitively, ignoring surrounding whitespace. Middle name is **not** part of the key.
+- **Same key and the same address → rejected.** The address comparison covers street 1, street 2, city, state and ZIP, case-insensitively and ignoring whitespace; an empty street 2 matches a missing one. This is treated as the same person entered twice. The record can't be saved, even if the middle name differs. The API returns `409` with code `DUPLICATE_PATIENT`.
+- **Same key but a different address → warning, can override.** This could be a namesake. The API returns `409` with code `POSSIBLE_DUPLICATE` and the matching patients. The provider can confirm and resend with `?confirmDuplicate=true`, and then it's saved.
+- **No match → saved normally.**
+- Twins (same last name, date of birth and address, different first name) don't match the key, so they save with no warning.
+- Edits run the same check, excluding the patient being edited.
+- **Race-proof (D-039):** the API's check gives friendly responses, but the database has the final say. The `dedupeKey` column has a unique constraint, so if two identical creates or edits arrive at the same moment and both pass the API's check, Postgres rejects the second. The API turns that rejection into the same `409 DUPLICATE_PATIENT`.
+
+### Concurrent edits (D-040)
+
+- Every patient has a `version` number. `GET` responses include it, and every `PATCH` must send the `version` it started from.
+- The update only applies if the stored version still matches, and the version then goes up by 1. Checking and updating happen in one database statement, so two saves can't both pass.
+- If the version doesn't match, meaning someone else changed the patient first, the API returns `409 EDIT_CONFLICT` and nothing is saved. This also keeps status history's "from" status correct.
+
+### Repeated submissions
+
+- The Save button is disabled while a save is in progress, which prevents double-click duplicates.
+- A network-level retry of a create could still reach the API twice. The second attempt is caught by the duplicate guard and returns `DUPLICATE_PATIENT`. (Assumption: this is rare enough at this scale not to need idempotency keys.)
 
 ## Features
 
@@ -149,6 +172,8 @@ The app ships with 1,000 fictional patients so the site looks and behaves like a
 | Status | Realistic skew: about 50% Active, 20% Onboarding, 15% Inquiry, 15% Churned |
 | Status history | Some patients move through realistic progressions (Inquiry → Onboarding → Active → Churned), so their history has several rows |
 | Soft-deleted | About 20 patients are deleted after creation, to show they're hidden from the table, count and donut |
+| Namesakes | At least one pair with the same first name, last name and date of birth but different addresses (created with `?confirmDuplicate=true`) |
+| Twins | At least one pair with the same last name, date of birth and address but different first names |
 
 ### Loading
 
@@ -189,12 +214,29 @@ Testing is thorough, with validation and security covered most heavily.
    - Soft delete (404 afterwards, hidden from the list and stats).
    - Status history rows written on create and on status change, but not on other edits.
    - Rate limiting (429), body size limit (413).
+   - Duplicates (on both create and edit):
+     - Same key and address is rejected with `DUPLICATE_PATIENT`, including when only the middle name or letter case differs.
+     - Same key at a different address returns `POSSIBLE_DUPLICATE`, and saves with `?confirmDuplicate=true`.
+     - `?confirmDuplicate=true` never overrides an exact duplicate.
+     - Twins save without a warning.
+     - Deleted patients aren't counted as matches.
+     - Editing a patient doesn't match against itself.
+     - Two identical creates sent at the same time: exactly one succeeds, and the other gets `DUPLICATE_PATIENT`.
+     - Deleting a patient lets the same person be added again.
+   - Concurrent edits:
+     - A `PATCH` with a stale `version` returns `EDIT_CONFLICT` and changes nothing.
+     - Two simultaneous `PATCH`es with the same `version`: exactly one succeeds.
+     - `version` goes up by 1 on each successful update.
+     - A `PATCH` missing `version` is rejected with `400`.
 3. **Component tests:**
    - Inline form errors, including errors returned by the API.
    - The state dropdown jumps to the match as you type.
    - The date input rejects out-of-range dates.
    - The "discard unsaved changes?" dialog.
    - The delete confirm dialog and toast.
+   - The possible-duplicate warning (Save anyway / Cancel) and the exact-duplicate error.
+   - The edit-conflict message and Reload.
+   - Save is disabled while saving.
    - Both empty states.
    - Tri-state sort cycling.
    - Table state read from and written to the URL.
@@ -334,6 +376,8 @@ Database (Data Connect / Postgres on Cloud SQL, us-central1)
 | `createdAt`  | Timestamp     | Yes      | Set when the row is created (D-012). |
 | `updatedAt`  | Timestamp     | Yes      | Set on every update (D-012). |
 | `deletedAt`  | Timestamp     | No       | Soft delete: if set, the patient is treated as deleted and hidden (D-012). |
+| `version`    | Int           | Yes      | Starts at 1 and goes up by 1 on every update. Used for optimistic locking (D-040). |
+| `dedupeKey`  | String        | No       | **Unique.** Normalized first name + last name + date of birth + address (lowercased, trimmed), set by the API while the patient is active and cleared on soft delete. Postgres rejects exact duplicates even when two saves race (D-039). |
 
 #### `PatientStatusHistory`
 
@@ -364,6 +408,8 @@ Patient 1 ──── * PatientStatusHistory
 - The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes. The patient update and the history insert happen together, so they can't drift apart.
 - Normal queries exclude rows where `deletedAt` is set.
 - `updatedAt` is set by the API on every update.
+- `version` goes up by 1 on every update. An update only applies if the version it was based on still matches.
+- `dedupeKey` is recomputed on every create and edit and cleared on soft delete. Because a unique column allows any number of NULLs, deleted patients never block re-adding the same person.
 
 ## API
 
@@ -384,11 +430,13 @@ All routes are prefixed with `/api/v1`.
 | `GET`    | `/patients/stats`              | Overview: total non-deleted patients and count per status |
 | `GET`    | `/patients/:id`                | One patient |
 | `GET`    | `/patients/:id/history`        | That patient's status history, newest first |
-| `POST`   | `/patients`                    | Create a patient (also writes the initial status history row) |
-| `PATCH`  | `/patients/:id`                | Update only the fields sent (writes a history row if status changed) |
+| `POST`   | `/patients`                    | Create a patient (also writes the initial status history row). Runs the duplicate check. |
+| `PATCH`  | `/patients/:id`                | Update only the fields sent (writes a history row if status changed). Runs the duplicate check. |
 | `DELETE` | `/patients/:id`                | Soft delete (sets `deletedAt`) |
 
 Deleted patients return `404` from every route.
+
+`POST` and `PATCH` accept an optional `?confirmDuplicate=true` query parameter, which overrides a `POSSIBLE_DUPLICATE` warning (but never a `DUPLICATE_PATIENT` rejection).
 
 ### List parameters (`GET /patients`)
 
@@ -422,6 +470,8 @@ Every error uses one shape:
 | ------ | ---- |
 | `400`  | Invalid input or query parameters |
 | `404`  | Patient not found or deleted |
+| `409`  | `DUPLICATE_PATIENT`: identical patient already exists (can't override). `POSSIBLE_DUPLICATE`: same name and DOB at a different address; the response lists the matches (override with `?confirmDuplicate=true`). |
+| `409`  | `EDIT_CONFLICT`: the patient was changed by someone else since this edit started (stale `version`). |
 | `413`  | Request body too large |
 | `429`  | Rate limit exceeded |
 | `500`  | Unexpected server error (no internal details exposed) |
@@ -462,6 +512,10 @@ Above the table, left to right: search box with the Names/Address toggle, status
 - Clicking a row opens the drawer with the patient's details and status history (loaded from `GET /patients/:id/history`), with Edit and Delete buttons.
 - Edit switches the drawer to the form.
 - Closing the drawer with unsaved changes asks "Discard unsaved changes?" first.
+- **Possible duplicate:** if a save returns `POSSIBLE_DUPLICATE`, the drawer shows "A patient with this name and date of birth already exists at a different address", lists the matches (name, DOB, address), and offers **Save anyway** and **Cancel**.
+- **Exact duplicate:** if a save returns `DUPLICATE_PATIENT`, the drawer shows "This patient already exists" with the matching record, and doesn't save.
+- **Edit conflict:** if a save returns `EDIT_CONFLICT`, the drawer shows "This patient was changed by someone else" with a **Reload** button that loads the latest version. The provider's unsaved edits are discarded only after they choose to reload.
+- **Save button:** disabled, with a loading indicator, while a save is in progress.
 
 ### Forms
 

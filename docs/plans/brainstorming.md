@@ -4,22 +4,13 @@ _Last updated: 2026-12-12_
 
 Exploratory notes. Nothing here is decided or describes the live site. Decisions go in `docs/decisions.md`.
 
-## Take-home prompt
+## Requirements (summary)
 
-> For the take-home, build a web app that lets providers enter and view patient information. Please use fictional data. The app should track:
->
-> - First, middle, and last name
-> - Date of birth
-> - Status (Inquiry, Onboarding, Active, Churned)
-> - Address
->
-> Use whatever stack you like. The app should have a frontend that talks to a backend via APIs, and a database that the backend uses to store the data.
-> Feel free to use component libraries, frameworks, and AI tools. We're looking at UI/UX and code quality, and we'll want to hear about your decisions and assumptions.
-
-## Additional guidance from the interviewer
-
-- Use robust libraries with lots of features.
-- Firebase was suggested for the backend.
+- A web app where providers can enter and view patient information, using fictional data only.
+- Each patient has a first, middle and last name, a date of birth, a status (Inquiry, Onboarding, Active or Churned) and an address.
+- Any stack is allowed. The frontend must talk to a backend through APIs, and the backend stores data in a database.
+- Component libraries, frameworks and AI tools are all allowed.
+- The focus is UI/UX, code quality, and being able to explain decisions and assumptions.
 
 ## Context
 

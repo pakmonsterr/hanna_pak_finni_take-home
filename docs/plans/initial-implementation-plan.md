@@ -179,7 +179,8 @@ Numbers the spec left open, confirmed by the human.
    - Constants: statuses, state codes (50 states, DC, PR, GU, VI, AS, MP), page sizes, sortable columns, the search length cap, and date bounds.
    - Schemas:
      - `PatientCreateSchema`
-     - `PatientUpdateSchema` (partial, but with at least one field)
+     - Duplicate-check helpers: normalizing the match key (first + last + DOB) and the address, and building the `dedupeKey`, for the API to use
+     - `PatientUpdateSchema` (partial, but with at least one field, plus a required `version`)
      - `ListQuerySchema` (search, searchMode, status, sort, order, page, pageSize, with defaults)
      - Response types
    - Inferred TypeScript types.
@@ -227,12 +228,15 @@ Numbers the spec left open, confirmed by the human.
 - Offset and limit pagination, and getting a total count (e.g. aggregate `_count`).
 - **Transactions:** can a mutation update a patient and insert a history row together in one transaction (e.g. `@transaction`)?
 - How the Data Connect emulator runs locally (embedded Postgres or a separate install).
+- Case-insensitive **exact** matching (for the duplicate check).
+- **Unique constraints** on a nullable column (for `dedupeKey`, D-039), and what error the API gets when one is violated.
+- **Conditional updates** for optimistic locking (D-040): updating only where `id` and `version` match, and how to tell whether a row was actually updated.
 
 **Tasks:**
 1. **Spike first (rule 8):**
    - Create a minimal `Patient` table and one query and one mutation.
    - Run them on the emulator from a tiny Node script, the same way the API will.
-   - Confirm partial-match search, dynamic sorting, count and transactions work as needed.
+   - Confirm partial-match search, dynamic sorting, count, transactions, the unique `dedupeKey` constraint and version-conditional updates work as needed.
    - Write what you learned in the Handoff notes. **If anything the spec relies on isn't supported, stop and ask (rule 10).**
 2. Full schema in `dataconnect/` matching `docs/live/database.md`: `Patient`, `PatientStatusHistory` and the `PatientStatus` enum.
 3. Operations, with every value passed as a variable and never built by string concatenation:
@@ -240,10 +244,11 @@ Numbers the spec left open, confirmed by the human.
    - Count patients for the same filters.
    - Stats: total non-deleted and count per status.
    - Get a patient by ID (non-deleted).
+   - Find non-deleted patients matching a first name + last name + date of birth (case-insensitive), optionally excluding one ID, for the duplicate check.
    - Get status history by patient ID, newest first.
-   - Create a patient together with the initial history row (one transaction).
-   - Update a patient, inserting a history row when the status changed (one transaction).
-   - Soft delete: set `deletedAt`.
+   - Create a patient (with its `dedupeKey`) together with the initial history row (one transaction).
+   - Update a patient only if its `version` matches, incrementing `version` and inserting a history row when the status changed (one transaction).
+   - Soft delete: set `deletedAt` and clear `dedupeKey`.
 4. Emulator config in `firebase.json`, with an npm script to start it.
 
 **Tests / exit criteria:**
@@ -256,7 +261,7 @@ Numbers the spec left open, confirmed by the human.
 
 **Goal:** the Express API on Cloud Functions, implementing every endpoint and rule in the spec, tested thoroughly against the emulator.
 
-**Read first:** spec sections *API* (all of it), *Input security*, *Database schema → Rules*, *Testing → Test layers 2* and *Security tests*.
+**Read first:** spec sections *API* (all of it), *Input security*, *Duplicate patients*, *Concurrent edits*, *Database schema → Rules*, *Testing → Test layers 2* and *Security tests*.
 
 **Verify first:**
 - How to export an Express app as a 2nd-gen HTTPS function in `us-central1` (official docs).
@@ -274,9 +279,11 @@ Numbers the spec left open, confirmed by the human.
    - Error handling and a 404 handler.
 2. Validation middleware using the shared schemas for request bodies and query strings, returning the spec's error shape.
 3. The seven endpoints from the spec, calling only the Phase 2 operations. Deleted or missing patients return `404` everywhere. `PATCH` writes a history row only when `status` actually changes.
-4. Errors: `400`, `404`, `413`, `429`, `500`. A `500` never exposes internal details.
-5. The build bundles `shared/` into the functions output.
-6. The Functions emulator serves the API locally at the same paths as in production.
+4. Duplicate check on `POST` and `PATCH`, per the spec's *Duplicate patients* section: `409 DUPLICATE_PATIENT` for an identical patient (never overridable), `409 POSSIBLE_DUPLICATE` with the matches for a different address, and saving when `?confirmDuplicate=true` is sent. A unique-constraint violation on `dedupeKey` from the database is also returned as `DUPLICATE_PATIENT`.
+5. Optimistic locking on `PATCH` (spec *Concurrent edits*): a stale or missing `version` returns `409 EDIT_CONFLICT` or `400`.
+6. Errors: `400`, `404`, `409`, `413`, `429`, `500`. A `500` never exposes internal details.
+7. The build bundles `shared/` into the functions output.
+8. The Functions emulator serves the API locally at the same paths as in production.
 
 Use the **Confirmed values** table for the rate limit, body limit and search length cap.
 
@@ -288,6 +295,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
   - Soft delete (`404` afterwards, and hidden from the list and stats).
   - History written on create and on status change only.
   - `429` once the rate limit is exceeded, and `413` for oversized bodies.
+  - Every duplicate and concurrent-edit case in the spec's API test list, including simultaneous identical creates (exactly one succeeds) and simultaneous edits with the same `version` (exactly one succeeds).
 - The injection payload suite is run against every endpoint that takes input.
 - Property-based test: any valid patient is created, then fetched, and comes back unchanged.
 - **API coverage of at least 90%,** enforced.
@@ -321,6 +329,8 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Unit tests show the generated data meets **every** coverage requirement:
   - Name length extremes, with and without a middle name, every special character type.
   - With and without Street 2, every state code, leading-zero ZIPs, date-of-birth boundaries.
+  - At least one namesake pair (sent with `?confirmDuplicate=true`) and one twin pair.
+  - No two generated patients are exact duplicates (same key and address).
   - The status skew, within tolerance.
 - The generator is deterministic: the same seed gives the same output, apart from the "today" date boundary.
 - Running a full seed against the emulator finishes, and `GET /patients/stats` shows the expected non-deleted total and status counts.
@@ -481,6 +491,9 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 4. Closing with unsaved changes asks "Discard unsaved changes?".
 5. Delete: a confirm dialog ("Delete Jane Smith?"), then a soft delete, a toast, the drawer closes, and the list and stats refresh.
 6. After create or edit: a success toast, and the list, stats and history refresh.
+7. Duplicate handling: on `POSSIBLE_DUPLICATE`, show the matches with **Save anyway** (resends with `?confirmDuplicate=true`) and **Cancel**. On `DUPLICATE_PATIENT`, show that the patient already exists and don't save.
+8. Edits send the `version` they started from. On `EDIT_CONFLICT`, show "This patient was changed by someone else" with **Reload**.
+9. Save is disabled, with a loading indicator, while a save is in progress.
 
 **🧑 HUMAN CHECK:** open the app and confirm:
 - Adding a patient works, invalid input shows inline errors, and typing a date like `14-Mar-1988` works.
@@ -488,9 +501,10 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Editing a status adds a history row.
 - Closing with unsaved edits asks to discard.
 - Deleting asks to confirm, removes the patient from the table, and lowers the count and donut.
+- Re-entering an existing patient with the same name, DOB and address is refused; with a different address it warns and **Save anyway** works.
 
 **Tests / exit criteria:**
-- Component tests: inline form errors (client and API), state dropdown typing, date input bounds and typed parsing, the discard dialog, the delete confirm and toast, history rendering, and only changed fields being sent.
+- Component tests: inline form errors (client and API), state dropdown typing, date input bounds and typed parsing, the discard dialog, the delete confirm and toast, history rendering, only changed fields being sent (plus `version`), both duplicate responses, the edit-conflict message, and Save being disabled while saving.
 - `docs/live/site-behavior.md` is updated.
 
 ---
