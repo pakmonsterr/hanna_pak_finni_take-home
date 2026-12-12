@@ -367,7 +367,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 **Read first:** spec sections *Page layout*, *Frontend → Libraries, Data fetching, Table state in the URL*, *Local development*.
 
 **Verify first:**
-- **mantine-react-table's supported Mantine version.** Pin Mantine (core, dates, charts, form, notifications) to the major version it supports, and record this in the Handoff notes. If it only supports an older Mantine, flag it to the human before continuing. (Done: it didn't support current Mantine, so the table uses mantine-datatable on Mantine 9, D-050.)
+- **mantine-react-table's supported Mantine version.** Pin Mantine (core, dates, charts, form, notifications) to the major version it supports, and record this in the Handoff notes. If it only supports an older Mantine, flag it to the human before continuing. (Done: it didn't support current Mantine, so the table uses mantine-datatable on Mantine 9; see the Phase 4 Handoff notes.)
 - Vite's dev server proxy config.
 - TanStack Query's current API (`useQuery`, `placeholderData` / keeping the previous data, invalidation).
 - The Mantine provider setup for the installed version.
@@ -409,7 +409,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 **Read first:** spec sections *Patient table columns*, *Patient list tools*, *Toolbar*, *Display*, *Loading, empty and error states*.
 
 **Verify first:**
-- mantine-datatable's (D-050) controlled, server-side sorting and pagination options.
+- mantine-datatable's controlled, server-side sorting and pagination options.
 - Its sort-removal setting, for the third click in tri-state sorting.
 - How to make rows clickable.
 - The page-size options setting.
@@ -587,7 +587,7 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 
 ### Phase 4 (2026-12-12)
 
-- **Table library changed (D-050, human's choice; justification pending):** mantine-react-table 1.3.4 (latest stable) peers on Mantine `^6` + Emotion; its 2.0.0-beta.9 (Feb 2025, no release since) peers on Mantine `^7.9`. Neither supports Mantine 8/9. The table uses **mantine-datatable 9.9.2** (peers: Mantine `>=9`, React `>=19`, `clsx >=2`). Spec and plan updated.
+- **Table library swapped (the human's choice, an implementation detail rather than a logged decision):** the spec named mantine-react-table, but it doesn't support current Mantine. Its latest stable release, 1.3.4, peers on Mantine `^6` + Emotion; its 2.0.0-beta.9 (Feb 2025, no release since) peers on Mantine `^7.9`. Neither supports Mantine 8 or 9. Using it would have meant an old Mantine across the whole app or an unmaintained beta. The table uses **mantine-datatable 9.9.2** instead (actively maintained; peers: Mantine `>=9`, React `>=19`, `clsx >=2`), which supports controlled server-side sorting, pagination and row clicks. Spec and plan updated.
 - **Versions (exact pins), `web/`:** `@mantine/core`, `hooks`, `charts`, `notifications` 9.9.1 (all need React `^19.2.0`; charts needs `recharts >=3.2.1`), `recharts` 3.11.3, `mantine-datatable` 9.9.2, `clsx` 2.1.1, `@tanstack/react-query` 5.108.7, `react`/`react-dom` 19.3.1. Dev: `vite` 8.4.2 (Node `^20.19 || >=22.12`), `@vitejs/plugin-react` 6.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.15, `jsdom` 31.2.0 (Node `^22.22.2`). Root: `concurrently` 10.1.0. **Part 5a** still needs `@mantine/form` 9.9.1, `@mantine/dates` 9.9.1 (+ `dayjs`) and `mantine-form-zod-resolver` 1.3.0 (peer `@mantine/form >=7`).
 - **mantine-datatable gotchas:**
   - Sorting is controlled (`sortStatus` is required when sorting). Clicking a different column keeps the *previous* direction, so `onSortStatusChange` ignores the library's direction and uses `nextSort` (`web/src/table/sort.ts`). "Off" is `{ columnAccessor: '', direction: 'asc' }`, which matches no column.

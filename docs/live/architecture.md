@@ -19,7 +19,7 @@ An npm workspaces monorepo:
 
 ## Web app (`web/`)
 
-React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), mantine-datatable for the table (D-050), `@mantine/charts` for the donut, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
+React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
 
 | File | Contents |
 | ---- | -------- |
@@ -38,6 +38,8 @@ React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), ma
 **Local:** `npm run dev` (root) runs the emulators (`npm run emulators -w functions`) and Vite together with `concurrently`. Vite serves http://localhost:5173 and proxies `/api` to the Functions emulator (`/demo-fakey/us-central1/api` + the path), so the app calls the same `/api/v1/...` paths as behind Hosting. The emulator starts empty; seed it with `npm run seed -- --small` or `npm run seed`.
 
 **Tests:** Vitest with jsdom and Testing Library (`web/test/setup.ts` stubs `matchMedia`, `ResizeObserver` and `scrollTo`, and the config sets `TZ=America/Los_Angeles` so date tests catch time-zone shifts). They cover the API client, URL state, date formatting, the overview and the table. There's no coverage gate for `web/` (D-049).
+
+**Table library:** the spec first named mantine-react-table, but its stable release needs Mantine 6 and its v2 is an unmaintained beta needing Mantine 7, so neither works with Mantine 9. mantine-datatable (9.9.2, which peers on Mantine `>=9` and React `>=19`) is used instead. It handles server-side sorting, pagination and row clicks through controlled props.
 
 **Not yet:** the web app isn't built for Hosting; `hosting/` still serves a placeholder.
 
