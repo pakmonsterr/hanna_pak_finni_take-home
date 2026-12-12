@@ -18,7 +18,7 @@ The agent updates this table at the end of every phase.
 | 1 | Shared schemas | Done | fffdc2e |
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Done | 1156f78 |
-| 4 | Frontend: shell, overview and table (Parts 4a–4c) | Not started | |
+| 4 | Frontend: shell, overview and table (Parts 4a–4c) | In progress (Part 4c) | |
 | 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Not started | |
 
 Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
@@ -46,12 +46,12 @@ These rules exist to limit **context rot** (details from earlier work drifting o
 
 ### Avoiding hallucination
 
-6. **Verify every external API before using it.** Check Firebase, Data Connect, Mantine, mantine-react-table, TanStack, Zod, Express middleware and Playwright APIs against one of:
+6. **Verify every external API before using it.** Check Firebase, Data Connect, Mantine, mantine-datatable, TanStack, Zod, Express middleware and Playwright APIs against one of:
    - The official docs (fetch the page).
    - The installed package's type definitions in `node_modules`.
 
    Don't write calls from memory. Each phase lists its known **Verify first** items, but verify anything else you're unsure of too.
-7. **Pin versions.** Install exact versions (`--save-exact`). Record any version-compatibility constraint in the Handoff notes, e.g. "mantine-react-table X requires Mantine Y".
+7. **Pin versions.** Install exact versions (`--save-exact`). Record any version-compatibility constraint in the Handoff notes, e.g. "library X requires Mantine Y".
 8. **Prove risky integrations with a small spike first.** When a phase has a spike task, it must pass before the rest of the phase is built on top of it.
 9. **Never invent config.** For `firebase.json`, `dataconnect.yaml`, GitHub Actions and the like, follow the official docs. Where a CLI generates config, prefer the CLI.
 
@@ -367,7 +367,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 **Read first:** spec sections *Page layout*, *Frontend → Libraries, Data fetching, Table state in the URL*, *Local development*.
 
 **Verify first:**
-- **mantine-react-table's supported Mantine version.** Pin Mantine (core, dates, charts, form, notifications) to the major version it supports, and record this in the Handoff notes. If it only supports an older Mantine, flag it to the human before continuing.
+- **mantine-react-table's supported Mantine version.** Pin Mantine (core, dates, charts, form, notifications) to the major version it supports, and record this in the Handoff notes. If it only supports an older Mantine, flag it to the human before continuing. (Done: it didn't support current Mantine, so the table uses mantine-datatable on Mantine 9, D-050.)
 - Vite's dev server proxy config.
 - TanStack Query's current API (`useQuery`, `placeholderData` / keeping the previous data, invalidation).
 - The Mantine provider setup for the installed version.
@@ -409,7 +409,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 **Read first:** spec sections *Patient table columns*, *Patient list tools*, *Toolbar*, *Display*, *Loading, empty and error states*.
 
 **Verify first:**
-- mantine-react-table's manual (server-side) sorting, pagination and filtering options.
+- mantine-datatable's (D-050) controlled, server-side sorting and pagination options.
 - Its sort-removal setting, for the third click in tri-state sorting.
 - How to make rows clickable.
 - The page-size options setting.
@@ -584,3 +584,19 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
   - Still unverified in production: the database error messages for the `dedupeKey` clash and `EDIT_CONFLICT` (`functions/src/db/errors.ts`). The seed exercises neither, so check them in Part 5a/5b.
 - **Production seed (approved by the human):** finished at the throttle (~270 requests/minute after a slow cold start); stats `{"total":980,"byStatus":{"INQUIRY":145,"ONBOARDING":195,"ACTIVE":492,"CHURNED":148}}`, matching the expected counts. `GET /patients` returns pages, and `?order=asc` alone returns the `400` error shape.
 - **URLs:** site https://finni-take-home.web.app; API https://finni-take-home.web.app/api/v1; the function's own URL is https://api-i5koxidhcq-uc.a.run.app (not used by the app).
+
+### Phase 4 (2026-12-12)
+
+- **Table library changed (D-050, human's choice; justification pending):** mantine-react-table 1.3.4 (latest stable) peers on Mantine `^6` + Emotion; its 2.0.0-beta.9 (Feb 2025, no release since) peers on Mantine `^7.9`. Neither supports Mantine 8/9. The table uses **mantine-datatable 9.9.2** (peers: Mantine `>=9`, React `>=19`, `clsx >=2`). Spec and plan updated.
+- **Versions (exact pins), `web/`:** `@mantine/core`, `hooks`, `charts`, `notifications` 9.9.1 (all need React `^19.2.0`; charts needs `recharts >=3.2.1`), `recharts` 3.11.3, `mantine-datatable` 9.9.2, `clsx` 2.1.1, `@tanstack/react-query` 5.108.7, `react`/`react-dom` 19.3.1. Dev: `vite` 8.4.2 (Node `^20.19 || >=22.12`), `@vitejs/plugin-react` 6.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/user-event` 14.6.15, `jsdom` 31.2.0 (Node `^22.22.2`). Root: `concurrently` 10.1.0. **Part 5a** still needs `@mantine/form` 9.9.1, `@mantine/dates` 9.9.1 (+ `dayjs`) and `mantine-form-zod-resolver` 1.3.0 (peer `@mantine/form >=7`).
+- **mantine-datatable gotchas:**
+  - Sorting is controlled (`sortStatus` is required when sorting). Clicking a different column keeps the *previous* direction, so `onSortStatusChange` ignores the library's direction and uses `nextSort` (`web/src/table/sort.ts`). "Off" is `{ columnAccessor: '', direction: 'asc' }`, which matches no column.
+  - `emptyState` sits in an overlay with `pointer-events: none`; its buttons need `pointer-events: auto`.
+  - In jsdom, columns only render if `matchMedia('')` matches (each column's `visibleMediaQuery` defaults to `''`), and it calls `element.scrollTo`. Both are stubbed in `web/test/setup.ts`.
+  - Long unbroken text (the seed's 100-character streets) stretches columns; Street and City wrap with `overflow-wrap: anywhere` and have set widths.
+- **DonutChart:** slice clicks via `pieProps.onClick(sector, index)` (Recharts 3 `Pie`); the index maps to `PATIENT_STATUSES`. Recharts draws nothing in jsdom, so the Overview test mocks `@mantine/charts`.
+- **URL state:** no router. `useListQuery` (`web/src/state/url-state.ts`) uses `useSyncExternalStore` over `window.location.search` and `popstate`; updates `pushState` (search typing uses `replaceState`). Every update resets `page` to 1 unless it sets `page`.
+- **Dev:** `npm run dev` starts the Data Connect + Functions emulators and Vite (http://localhost:5173), which proxies `/api` to `http://127.0.0.1:5001/demo-fakey/us-central1/api`. The emulator starts empty: run `npm run seed -- --small` (about 15 s) or the full seed.
+- **Not built yet:** the drawer is a stub (`App.tsx`) that opens on row click and **Add patient**; Part 5a replaces it. The web app isn't built for Hosting yet (`hosting/` is still the placeholder); Part 5b adds `vite build` and points Hosting at it.
+- **Browser check (agent, emulator with `--small` seed):** title/overview/table render with no console errors; name and address search, Clear filters, status filter, donut slice click (page reset), tri-state sort, page sizes, back button, refresh, invalid-URL fallback, page past the end, row click, and the error toast with Retry all behaved as specified.
+

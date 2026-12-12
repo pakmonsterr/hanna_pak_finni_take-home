@@ -60,6 +60,7 @@ Run from the repo root:
 | `npm run typecheck`              | `tsc --noEmit` in every workspace                                                                                                                                      |
 | `npm run build`                  | Bundles the API into `functions/dist/` (the deploy folder)                                                                                                             |
 | `npm test`                       | Vitest in every workspace. `functions/` runs inside the Data Connect emulator.                                                                                         |
+| `npm run dev`                    | Starts the emulators and the web app (http://localhost:5173) together. Seed the empty emulator with `npm run seed -- --small`.                                         |
 | `npm run emulators -w functions` | Builds, then starts the Data Connect and Functions emulators (project `demo-fakey`). The API is at `http://127.0.0.1:5001/demo-fakey/us-central1/api/api/v1/patients`. |
 | `npm run seed`                   | Loads 1,000 fictional patients through the API (see below)                                                                                                             |
 | `npm run deploy`                 | Builds, then `firebase deploy` of Data Connect, Functions and Hosting to production                                                                                    |

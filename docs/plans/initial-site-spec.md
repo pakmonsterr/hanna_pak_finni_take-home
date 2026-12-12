@@ -494,7 +494,7 @@ Every error uses one shape:
 | Concern | Choice | Decision |
 | ------- | ------ | -------- |
 | Data fetching and caching | TanStack Query | |
-| Patient table | mantine-react-table (built on TanStack Table) | |
+| Patient table | mantine-datatable | D-050 |
 | Table state | Stored in the URL query string | |
 | Forms | `@mantine/form` with the shared Zod schemas (`mantine-form-zod-resolver`) | |
 | Date input | `@mantine/dates` `DateInput` | |

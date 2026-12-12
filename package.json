@@ -19,11 +19,13 @@
     "build": "npm run build -w functions",
     "test": "npm run test --workspaces",
     "seed": "npm run seed -w scripts --",
-    "deploy": "npm run build && firebase deploy --only dataconnect,functions,hosting"
+    "deploy": "npm run build && firebase deploy --only dataconnect,functions,hosting",
+    "dev": "concurrently --names api,web --kill-others \"npm run emulators -w functions\" \"npm run dev -w web\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",
+    "concurrently": "10.1.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "firebase-tools": "15.39.0",
