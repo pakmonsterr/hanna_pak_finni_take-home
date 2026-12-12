@@ -16,7 +16,7 @@ The agent updates this table at the end of every phase.
 | ----- | ---- | ------ | ------ |
 | 0 | Foundation and tooling | Done | 97f57c3 |
 | 1 | Shared schemas | Done | fffdc2e |
-| 2 | Backend: database and REST API (Parts 2a–2b) | In progress (Part 2b) | |
+| 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Not started | |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Not started | |
 | 5 | Patient drawer and end-to-end quality (Parts 5a–5b) | Not started | |
