@@ -12,5 +12,8 @@
   },
   "devDependencies": {
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@fakey/shared": "0.0.0"
   }
 }

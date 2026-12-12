@@ -51,22 +51,30 @@ Full schema: see [Database schema](#database-schema) below. Once implemented, `d
 
 - **State input:** a dropdown of 2-letter codes. Typing jumps to the matching entry.
 - Validation runs in the API, which has the final say, and the same rules are mirrored in the form so errors show instantly.
+- **Lengths** are counted in Unicode code points after trimming and normalization, so a letter outside the Basic Multilingual Plane counts once.
+- **Empty optional fields:** for middle name and street 2, a missing value, `null`, an empty string and a whitespace-only string all mean "none" and are stored as `null`. On edit, sending `null` or `""` clears the field; leaving it out keeps it unchanged.
+- **Date of birth** must be a real calendar date written `YYYY-MM-DD` (no timestamps, no other formats). "Today" is read at validation time:
+  - **Form:** today in the provider's local time zone.
+  - **API:** today in the latest time zone on Earth (UTC+14), so a provider's real local "today" is never rejected anywhere, e.g. in Guam or the Northern Mariana Islands (UTC+10), which are ahead of the API's UTC clock for part of each day. The API may therefore accept a date up to one day ahead of a mainland provider's local date.
+- **Status and state** must match exactly after trimming: `active` and `ma` are rejected.
 
 ### Input security (D-018)
 
 All input is treated as untrusted. The API enforces these rules even if the form is bypassed (e.g. by calling the API directly).
 
 **Allowed characters**
-- **Names:** letters (including accented letters, e.g. José, Zoë), spaces, hyphens, apostrophes and periods. Anything else (e.g. `<`, `>`, `;`, `{`) is rejected.
-- **Street and city:** letters, numbers, spaces and common address punctuation (`. , # - ' /`).
+- **Names:** letters (including accented letters, e.g. José, Zoë), spaces, hyphens, apostrophes and periods. Anything else (e.g. `<`, `>`, `;`, `{`) is rejected. A name must contain at least one letter, so `-` or `..` alone is rejected.
+- **Street and city (and street 2):** letters, numbers, spaces and common address punctuation (`. , # - ' /`). The value must contain at least one letter or number.
 - **State:** must exactly match one of the allowed codes.
 - **ZIP:** digits only.
-- All text is trimmed, and control characters are rejected.
+- All text is NFC-normalized (so "é" typed as one character or as "e" plus a combining accent is stored the same way), then trimmed, and control characters are rejected.
+- "Letters" means any Unicode letter, optionally followed by combining accents. "Numbers", "spaces" and the punctuation are ASCII only: `0`–`9`, the plain space, and the straight apostrophe `'` and hyphen `-`. Curly apostrophes, dashes, non-breaking spaces and invisible characters are rejected.
+- Surrounding whitespace (including tabs and newlines) is trimmed before the checks; a control character anywhere else is rejected.
 
 **Requests**
 - Request bodies must match the expected shape exactly: unknown fields are rejected, and every field is type-checked.
 - Request body size is capped.
-- Query parameters are checked against allowlists: `sort` must be a known column, `order` must be `asc` or `desc`, `status` must be a valid status, `searchMode` must be `name` or `address`, and `confirmDuplicate` may only be `true`.
+- Query parameters are checked against allowlists: `sort` must be a known column, `order` must be `asc` or `desc`, `status` must be a valid status, `searchMode` must be `name` or `address`, and `confirmDuplicate` may only be `true`. Unknown query parameters are rejected, and each parameter must appear once (a repeated parameter is rejected).
 - `page` must be a positive integer, and `pageSize` must be 25, 50 or 100.
 - Search text is capped in length.
 
@@ -82,7 +90,8 @@ All input is treated as untrusted. The API enforces these rules even if the form
 The API checks for duplicates whenever a patient is created or edited. It compares against non-deleted patients only.
 
 - **Match key:** first name + last name + date of birth. Names are compared case-insensitively, ignoring surrounding whitespace. Middle name is **not** part of the key.
-- **Same key and the same address → rejected.** The address comparison covers street 1, street 2, city, state and ZIP, case-insensitively and ignoring whitespace; an empty street 2 matches a missing one. This is treated as the same person entered twice. The record can't be saved, even if the middle name differs. The API returns `409` with code `DUPLICATE_PATIENT`.
+- **Same key and the same address → rejected.** The address comparison covers street 1, street 2, city, state and ZIP, case-insensitively and ignoring whitespace; an empty street 2 matches a missing one.
+- **How values are compared:** NFC-normalized, case-folded (upper- then lowercased, so "Strauß" matches "STRAUSS"), trimmed, and with each run of whitespace collapsed to one space ("123  Main St" matches "123 Main St", but "123 MainSt" doesn't). Punctuation is not ignored ("Main St." and "Main St" differ). The `dedupeKey` is these normalized values as a JSON array, so no value can run into the next. This is treated as the same person entered twice. The record can't be saved, even if the middle name differs. The API returns `409` with code `DUPLICATE_PATIENT`.
 - **Same key but a different address → warning, can override.** This could be a namesake. The API returns `409` with code `POSSIBLE_DUPLICATE` and the matching patients. The provider can confirm and resend with `?confirmDuplicate=true`, and then it's saved.
 - **No match → saved normally.**
 - Twins (same last name, date of birth and address, different first name) don't match the key, so they save with no warning.
@@ -442,12 +451,12 @@ Deleted patients return `404` from every route.
 
 | Param        | Values | Default |
 | ------------ | ------ | ------- |
-| `search`     | Text, length-capped | none |
+| `search`     | Text, max 100 characters (D-037). Trimmed; empty or whitespace-only means no search. Any character except control characters is allowed, as literal text. | none |
 | `searchMode` | `name` or `address` | `name` |
 | `status`     | `INQUIRY`, `ONBOARDING`, `ACTIVE`, `CHURNED` | all |
 | `sort`       | An allowlisted column | none (newest first) |
-| `order`      | `asc` or `desc` | `asc` when `sort` is set |
-| `page`       | Positive integer | `1` |
+| `order`      | `asc` or `desc`. Only allowed together with `sort`; on its own it's rejected, since the default order has no direction to set. | `asc` when `sort` is set |
+| `page`       | Positive integer, written plainly (no sign, decimals, exponent or leading zeros) | `1` |
 | `pageSize`   | `25`, `50` or `100` | `25` |
 
 Pagination is offset-based (page numbers). The response includes the total so the table can show "page 3 of 40":

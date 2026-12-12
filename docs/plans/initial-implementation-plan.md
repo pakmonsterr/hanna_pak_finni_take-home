@@ -15,7 +15,7 @@ The agent updates this table at the end of every phase.
 | Phase | Name | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | 0 | Foundation and tooling | Done | 97f57c3 |
-| 1 | Shared schemas | Not started | |
+| 1 | Shared schemas | Done | _pending_ |
 | 2 | Database (Data Connect) | Not started | |
 | 3 | REST API | Not started | |
 | 4 | Seed script | Not started | |
@@ -578,3 +578,17 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **ESLint** uses typed linting (`projectService`): every linted `.ts` file must be in a workspace `tsconfig.json` `include`. Root `*.js` config files use the default project.
 - **Local npm 11 (Node 24)** has an install-scripts allowlist and skips `re2` and `protobufjs` install scripts (both pulled in by firebase-tools). That's harmless so far. Under Node 22 (npm 10) they run normally.
 - **CI:** the first run on `main` (97f57c3) was green: https://github.com/pakmonsterr/hanna_pak_finni_take-home/actions/runs/49024669052. It uses `actions/checkout@v7` and `actions/setup-node@v7`, with `node-version-file: .nvmrc` and the npm cache.
+
+### Phase 1 (2026-12-12)
+
+- **Versions (exact pins):** Zod 4.6.7 (a dependency of `shared/`), fast-check 4.11.0 and `@vitest/coverage-v8` 5.1.2 (dev dependencies of `shared/`).
+- **Zod and the form resolver (for Phase 9):** `mantine-form-zod-resolver` 1.3.0 (the latest) has the peer dependency `zod >=3.25.0` and exports two resolvers: `zodResolver` for Zod 3 and **`zod4Resolver` for Zod 4**. Use `zod4Resolver`. It calls `parse` from `zod/v4/core` synchronously, so the schemas must stay free of async refinements. Check `@mantine/form`'s own peer range when installing it (9.9.1 needs React `^19.2.0`).
+- **Zod 4 API notes:** `z.strictObject`, `.overwrite()` for in-place normalization, `.superRefine`, `z.iso.date()` (rejects impossible dates such as `2023-02-29`), `z.flattenError` and `z.treeifyError`. Don't use `z.coerce.number()` on query parameters: it turns `''` into `0` and `['2']` into `2`. `ListQuerySchema` parses numbers from strings with a regex instead.
+- **Importing `shared/`:** `web/` and `functions/` depend on `"@fakey/shared": "0.0.0"`. The package has no build step (D-042, justification pending); its `exports` map `.` to `./src/index.ts` and `./test/payloads` to `./test/payloads.ts`. The Phase 3 bundler (esbuild) must bundle `@fakey/shared` and `zod` into the function, not mark them external.
+- **"Today":** the API's default schemas (`PatientCreateSchema`, `PatientUpdateSchema`) use `todayInLatestZone` (UTC+14). The web form must build its own with `createPatientSchemas(todayInLocalZone)`.
+- **Schema outputs:** `middleName` and `street2` come out as `null` when empty. In an update, a field left out stays out of the result (so the API leaves it unchanged), while `null` or `''` clears it. Update results always include `version`.
+- **Errors:** use `validationError(zodError, 'Invalid patient data')` for 400s. Unknown keys appear in `fields` as "Unknown field"; whole-body problems (not an object, nothing to update) become the top-level `message`. `fields` is built with a `Map`, because writing `constructor` or `__proto__` onto a plain object misbehaves; Phase 3 should keep any similar code on `Map` or `Object.hasOwn`.
+- **Duplicates:** `checkDuplicates(candidate, existing, excludeId)` compares in memory, using the same normalization as `dedupeKey`. Phase 3 has to fetch the candidates (non-deleted patients with the same normalized first name, last name and DOB) and then call it. Decide how in Phase 2/3: for example, a stored `matchKey` column, or a case-insensitive query followed by filtering with the helper.
+- **Not done here, for Phase 3:** escaping `%`, `_` (and `\`) in search terms. Verify Data Connect's `ilike` escape behavior first. A schema for the `:id` path parameter (UUID) wasn't added; decide 400 vs 404 for malformed IDs in Phase 3.
+- **Payloads:** `@fakey/shared/test/payloads` exports `REJECTED_TEXT`, `SEARCH_LITERAL`, `SEARCH_REJECTED`, `LITERAL_NAME_TEXT` (SQL-shaped but valid names, which must round-trip unchanged through the API), `WRONG_TYPES` and `EXTRA_FIELDS`.
+- **Local Node:** the default `node` on the human's machine is 24 (npm 11). Phase 1 ran installs and tests with Homebrew's Node 22 (`/opt/homebrew/bin`), to match CI and `.nvmrc`.
