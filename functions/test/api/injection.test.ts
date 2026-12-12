@@ -111,8 +111,13 @@ describe('search treats hostile text as literal', () => {
     for (const text of SEARCH_REJECTED) {
       const url = `${BASE}/patients?search=${encodeURIComponent(text)}`;
       if (url.length > MAX_URL_LENGTH) {
-        // Node refuses URLs past its header size limit before the app runs.
-        await expect(api.get(url)).rejects.toThrow();
+        // Node refuses URLs past its header size limit before the app runs:
+        // a 431 response on Linux, a closed connection on macOS.
+        const outcome = await api.get(url).then(
+          (response) => response.status,
+          () => 'connection closed',
+        );
+        expect([431, 'connection closed']).toContain(outcome);
         continue;
       }
       const error = expectError(await api.get(url), 400, 'VALIDATION_ERROR');
