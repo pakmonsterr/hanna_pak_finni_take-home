@@ -22,9 +22,11 @@ describe('rate limit (429)', () => {
     expect(limited.headers.ratelimit).toMatch(/r=0/);
   });
 
-  it('counts each client IP separately (behind one trusted proxy)', async () => {
+  it('counts each client IP separately (behind Hosting, whose edge address varies)', async () => {
     const api = client({ rateLimit: 2 });
-    const from = (ip: string) => api.get(`${BASE}/nope`).set('x-forwarded-for', ip);
+    let edge = 0;
+    const from = (ip: string) =>
+      api.get(`${BASE}/nope`).set('x-forwarded-for', `${ip}, 198.51.100.${++edge}`);
     await from('203.0.113.1');
     await from('203.0.113.1');
     expectError(await from('203.0.113.1'), 429, 'RATE_LIMITED');

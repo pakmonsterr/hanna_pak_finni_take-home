@@ -17,7 +17,7 @@ The agent updates this table at the end of every phase.
 | 0 | Foundation and tooling | Done | 97f57c3 |
 | 1 | Shared schemas | Done | fffdc2e |
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
-| 3 | Seed data and backend deploy (Parts 3a–3b) | Blocked (waiting on human: first deploy, Part 3b) | |
+| 3 | Seed data and backend deploy (Parts 3a–3b) | Done | (pending) |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Not started | |
 | 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Not started | |
 
@@ -570,3 +570,17 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Tests:** 195 in `functions/` (Part 2a's 62 plus the API suites), coverage ~98.6% statements / ~95.7% branches against the enforced 90%. Gotchas: Node refuses a request whose URL is over its 16 KB header limit before the app runs (a `431` on Linux/CI, a closed connection on macOS); Express 5's simple query parser keeps `sort[]` as a literal key (still rejected as unknown); a request with both `Content-Length` and `Transfer-Encoding` is refused by Node itself.
 - **Manual check:** `curl` against the Functions emulator (`npm run emulators -w functions`) returned the expected JSON for create, duplicate, list, stats, `413`, `400` and `404`.
 
+
+### Phase 3 (2026-12-12)
+
+- **Versions (exact pins), new `scripts/` workspace (`@fakey/scripts`):** `@faker-js/faker` 10.6.0 (needs Node `^22.13.0`), `tsx` 4.23.15 (runs the seed's TypeScript, including `@fakey/shared`'s extensionless imports), `vitest` 5.1.2. Root `npm run seed` forwards to it.
+- **Seed:** `new Faker({ locale: [en_US, en, base] })` + `faker.seed(20261212)`; dates of birth come from `faker.number.int` over day numbers (not `faker.date`, whose output depends on the reference date). The output depends only on the seed and "today". Full seed: 1,404 requests; expected stats 980 (Inquiry 145, Onboarding 195, Active 492, Churned 148). `--small` is 50 patients (the 13 edge cases + 37 random), 2 deleted, for Part 5b.
+- **Emulator run:** the full seed finished and matched the expected stats; a second run was refused by the guard. Wall time was 39 minutes because the Mac slept mid-run; keep the machine awake while seeding.
+- **Deploy facts (firebase-tools 15.39.0, read from its source):** `firebase deploy` creates the Data Connect service and the Cloud SQL instance with no prompt (the no-cost trial, `db-f1-micro`, if unused). While the instance is `PENDING_CREATE` the SQL migration is skipped and writes go to a small temporary database, so a second deploy is needed once the instance is running. `schemaValidation: 'STRICT'` sits under `cloudSql` in `dataconnect.yaml`; when the schema differs, the CLI shows the SQL and asks (destructive changes are labelled). `npx firebase dataconnect:sql:diff` checks the database matches. The first Functions deploy enables APIs and asks how many days to keep container images (90 was chosen).
+- **Production findings:**
+  - **Trust proxy:** with `TRUST_PROXY_HOPS = 1`, every request through Hosting got a fresh rate-limit bucket (`req.ip` was Hosting's edge address, which varies). Set to **2** (human's choice); verified that the counter goes down through Hosting and a spoofed `X-Forwarded-For` doesn't reset it. On the direct function URL a client could spoof its IP; the app only uses the Hosting URL.
+  - Malformed JSON gets the platform's plain HTML `Bad Request` page (no stack trace) in production.
+  - **Collation:** production sorts linguistically (punctuation ignored, accents with their base letter), unlike the emulator's byte-wise order. See `docs/live/database.md`.
+  - Still unverified in production: the database error messages for the `dedupeKey` clash and `EDIT_CONFLICT` (`functions/src/db/errors.ts`). The seed exercises neither, so check them in Part 5a/5b.
+- **Production seed (approved by the human):** finished at the throttle (~270 requests/minute after a slow cold start); stats `{"total":980,"byStatus":{"INQUIRY":145,"ONBOARDING":195,"ACTIVE":492,"CHURNED":148}}`, matching the expected counts. `GET /patients` returns pages, and `?order=asc` alone returns the `400` error shape.
+- **URLs:** site https://finni-take-home.web.app; API https://finni-take-home.web.app/api/v1; the function's own URL is https://api-i5koxidhcq-uc.a.run.app (not used by the app).

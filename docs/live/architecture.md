@@ -88,7 +88,7 @@ One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-00
 
 ### Rate limiting
 
-`express-rate-limit` 8 with the default in-memory store: 300 requests per minute per client IP, `RateLimit` / `RateLimit-Policy` headers (draft 8), and `429 RATE_LIMITED` in the error shape. The key is `ipKeyGenerator(req.ip)` (IPv6 grouped by /56). `req.ip` comes from `X-Forwarded-For` through `trust proxy` set to a hop count (`TRUST_PROXY_HOPS = 1`), which Phase 3 must verify behind Hosting. The Functions emulator has no client IP, so local requests share one bucket. Each function instance keeps its own counts, so the limit is per instance.
+`express-rate-limit` 8 with the default in-memory store: 300 requests per minute per client IP, `RateLimit` / `RateLimit-Policy` headers (draft 8), and `429 RATE_LIMITED` in the error shape. The key is `ipKeyGenerator(req.ip)` (IPv6 grouped by /56). `req.ip` comes from `X-Forwarded-For` through `trust proxy` set to a hop count (`TRUST_PROXY_HOPS = 2`: Hosting's edge, then Google's front end). With 1 hop, production gave every request through Hosting a fresh bucket, because `req.ip` was the edge's address, which changes per request. The direct `cloudfunctions.net` URL has one hop fewer, so a client there could spoof its IP with `X-Forwarded-For`; the app only uses the Hosting URL. The Functions emulator has no client IP, so local requests share one bucket. Each function instance keeps its own counts, so the limit is per instance.
 
 ### Build and deploy packaging
 
@@ -98,7 +98,7 @@ One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-00
 
 `npm run emulators -w functions` builds, then starts the Data Connect and Functions emulators (project `demo-fakey`). The API is at `http://127.0.0.1:5001/demo-fakey/us-central1/api/api/v1/...`; the path the function sees is the same `/api/v1/...` as in production.
 
-**Known platform behavior:** Cloud Functions parses JSON before Express, so a malformed JSON body is rejected by the platform with its own `400` page, not the API's error shape. The emulator's page includes a stack trace (it doesn't run with `NODE_ENV=production`); Phase 3 checks production.
+**Known platform behavior:** Cloud Functions parses JSON before Express, so a malformed JSON body is rejected by the platform with its own `400` page, not the API's error shape. The emulator's page includes a stack trace (it doesn't run with `NODE_ENV=production`); production returns a plain HTML `Bad Request` page with no details.
 
 ## Database layer (`functions/src/db/`)
 
