@@ -14,7 +14,7 @@ The agent updates this table at the end of every phase.
 
 | Phase | Name | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| 0 | Foundation and tooling | Not started | |
+| 0 | Foundation and tooling | Blocked (waiting on human) | |
 | 1 | Shared schemas | Not started | |
 | 2 | Database (Data Connect) | Not started | |
 | 3 | REST API | Not started | |
@@ -564,4 +564,16 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 Short facts that later phases need: versions pinned, compatibility constraints, spike findings, deviations from the spec (with the human's approval) and where to resume a split phase. Newest at the bottom.
 
-_None yet._
+### Phase 0 (2026-12-12)
+
+- **Versions (exact pins):** Node 22 (local 22.24.0, npm 10.9.9), TypeScript 6.0.3, ESLint 10.17.0, `@eslint/js` 10.0.1, typescript-eslint 8.75.0, eslint-plugin-react-hooks 7.1.1, globals 17.15.0, Prettier 3.10.2, Vitest 5.1.2, `@types/node` 22.20.8, firebase-tools 15.39.0.
+- **TypeScript is held at 6.x:** typescript-eslint 8.75.0 supports TypeScript `>=4.8.4 <6.1.0`. TypeScript 7 (the native Go port) is out, but don't upgrade until typescript-eslint supports it.
+- **Vitest 5 needs Node `^22.12.0`.**
+- **Node 22 on Cloud Functions:** deprecated 2027-04-30, decommissioned 2027-10-31 (Google's runtime table). The human chose to keep 22. Firebase's docs set the runtime with `engines` in `functions/package.json`, or `"runtime": "nodejs22"` in `firebase.json`, which takes precedence.
+- **Java:** not needed. Of the emulators, only Realtime Database, Firestore and part of Storage use Java. The Data Connect emulator runs a built-in PGlite (PostgreSQL 17) and needs Node 18+. Java 11 is installed on the human's machine anyway; the suite's minimum is JDK 11. Phase 10 doesn't need `setup-java` in CI for Functions, Hosting or Data Connect.
+- **Data Connect is now branded "SQL Connect"** in Firebase's docs; the old URLs still work.
+- **Firebase project:** ID `finni-take-home`, number 720009693703, set in `.firebaserc` (`projects.default`). The human's CLI is logged in.
+- **npm audit:** firebase-tools 15.39.0 depends on `tar` 7.x, which has high-severity advisories that can't be fixed (fixed only in tar 8.0.2+). CI audits production dependencies only (`--omit=dev`), per D-041 (justification pending). Re-check when firebase-tools updates.
+- **TypeScript config:** module `ESNext` with `moduleResolution: Bundler`, because the API will be bundled (Phase 3) and the web app built by Vite. Each workspace sets `types` explicitly, since TypeScript 6 defaults it to `[]`.
+- **ESLint** uses typed linting (`projectService`): every linted `.ts` file must be in a workspace `tsconfig.json` `include`. Root `*.js` config files use the default project.
+- **Local npm 11 (Node 24)** has an install-scripts allowlist and skips `re2` and `protobufjs` install scripts (both pulled in by firebase-tools). That's harmless so far. Under Node 22 (npm 10) they run normally.

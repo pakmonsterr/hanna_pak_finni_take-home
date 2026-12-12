@@ -256,7 +256,7 @@ Testing is thorough, with validation and security covered most heavily.
   - Unknown and extra fields
   - Wrong types
 - **Property-based tests (fast-check):** thousands of generated inputs that check invariants, e.g. anything the schema accepts is saved and returned unchanged by the API, and no accepted value ever contains `<` or `>`.
-- **Dependency audit:** `npm audit` runs in CI.
+- **Dependency audit:** `npm audit` runs in CI on production dependencies and fails on high or critical advisories (D-041).
 
 ### Accessibility
 
@@ -274,7 +274,7 @@ Coverage is enforced, and tests fail if it drops below:
 
 ### CI and deploys (D-030)
 
-- **GitHub Actions** runs on every push and pull request: lint, typecheck, all test layers, coverage thresholds and `npm audit`.
+- **GitHub Actions** runs on every push and pull request: lint, typecheck, all test layers, coverage thresholds and `npm audit` (production dependencies, D-041).
 - **Deploys go through CI:** a push to `main` deploys to Firebase only after every check passes. This needs a Firebase service account stored as a GitHub secret.
 
 ## Local development and deployment

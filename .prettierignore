@@ -1,0 +1,8 @@
+node_modules
+dist
+lib
+coverage
+package-lock.json
+dataconnect/.dataconnect
+# Docs are hand-written prose; keep their formatting as written.
+docs
