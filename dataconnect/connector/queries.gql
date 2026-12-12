@@ -1,0 +1,154 @@
+# Read operations used by the API (functions/src/db). Every value is a
+# variable; nothing is built by string concatenation. All operations are
+# NO_ACCESS: only the Admin SDK (the API) can run them.
+
+# One page of non-deleted patients.
+# - Filters: a null variable is ignored, so one operation covers every
+#   combination. Search patterns are built and escaped by the API.
+# - Sorting: orderBy can't be a variable, so each sortable column has its own
+#   direction variable; the API sets at most one. The default order
+#   (newest first, then id for a stable tiebreak) always follows.
+query ListPatients(
+  $status: PatientStatus
+  $namePattern: String
+  $addressPattern: String
+  $byStatus: OrderDirection
+  $byLastName: OrderDirection
+  $byFirstName: OrderDirection
+  $byMiddleName: OrderDirection
+  $byDateOfBirth: OrderDirection
+  $byStreet1: OrderDirection
+  $byCity: OrderDirection
+  $byState: OrderDirection
+  $byZip: OrderDirection
+  $byCreatedAt: OrderDirection
+  $limit: Int!
+  $offset: Int!
+) @auth(level: NO_ACCESS) {
+  patients(
+    where: {
+      _and: [
+        { deletedAt: { isNull: true } }
+        { status: { eq: $status } }
+        {
+          _or: [
+            { firstName: { pattern: { like: $namePattern, ignoreCase: true } } }
+            { middleName: { pattern: { like: $namePattern, ignoreCase: true } } }
+            { lastName: { pattern: { like: $namePattern, ignoreCase: true } } }
+          ]
+        }
+        {
+          _or: [
+            { street1: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { street2: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { city: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { state: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { zip: { pattern: { like: $addressPattern, ignoreCase: true } } }
+          ]
+        }
+      ]
+    }
+    orderBy: [
+      { status: $byStatus }
+      { lastName: $byLastName }
+      { firstName: $byFirstName }
+      { middleName: $byMiddleName }
+      { dateOfBirth: $byDateOfBirth }
+      { street1: $byStreet1 }
+      { city: $byCity }
+      { state: $byState }
+      { zip: $byZip }
+      { createdAt: $byCreatedAt }
+      { createdAt: DESC }
+      { id: DESC }
+    ]
+    limit: $limit
+    offset: $offset
+  ) {
+    ...PatientFields
+  }
+}
+
+# The number of non-deleted patients matching the same filters as ListPatients.
+query CountPatients($status: PatientStatus, $namePattern: String, $addressPattern: String)
+@auth(level: NO_ACCESS) {
+  patients(
+    where: {
+      _and: [
+        { deletedAt: { isNull: true } }
+        { status: { eq: $status } }
+        {
+          _or: [
+            { firstName: { pattern: { like: $namePattern, ignoreCase: true } } }
+            { middleName: { pattern: { like: $namePattern, ignoreCase: true } } }
+            { lastName: { pattern: { like: $namePattern, ignoreCase: true } } }
+          ]
+        }
+        {
+          _or: [
+            { street1: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { street2: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { city: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { state: { pattern: { like: $addressPattern, ignoreCase: true } } }
+            { zip: { pattern: { like: $addressPattern, ignoreCase: true } } }
+          ]
+        }
+      ]
+    }
+  ) {
+    _count
+  }
+}
+
+# Non-deleted patients per status. Statuses with no patients are absent.
+query PatientStats @auth(level: NO_ACCESS) {
+  patients(where: { deletedAt: { isNull: true } }) {
+    status
+    _count
+  }
+}
+
+# One non-deleted patient (empty list if missing or deleted).
+query GetPatient($id: UUID!) @auth(level: NO_ACCESS) {
+  patients(where: { id: { eq: $id }, deletedAt: { isNull: true } }, limit: 1) {
+    ...PatientFields
+  }
+}
+
+# Duplicate-check candidates: non-deleted patients born on the same date. The
+# API compares names with the shared normalization (D-038, D-044).
+query FindPatientsByDateOfBirth($dateOfBirth: Date!) @auth(level: NO_ACCESS) {
+  patients(where: { dateOfBirth: { eq: $dateOfBirth }, deletedAt: { isNull: true } }) {
+    ...PatientFields
+  }
+}
+
+# A patient's status history, newest first.
+query GetStatusHistory($patientId: UUID!) @auth(level: NO_ACCESS) {
+  patientStatusHistories(
+    where: { patientId: { eq: $patientId } }
+    orderBy: [{ changedAt: DESC }, { id: DESC }]
+  ) {
+    id
+    fromStatus
+    toStatus
+    changedAt
+  }
+}
+
+fragment PatientFields on Patient {
+  id
+  firstName
+  middleName
+  lastName
+  dateOfBirth
+  status
+  street1
+  street2
+  city
+  state
+  zip
+  createdAt
+  updatedAt
+  version
+}

@@ -16,7 +16,7 @@ The agent updates this table at the end of every phase.
 | ----- | ---- | ------ | ------ |
 | 0 | Foundation and tooling | Done | 97f57c3 |
 | 1 | Shared schemas | Done | fffdc2e |
-| 2 | Backend: database and REST API (Parts 2a–2b) | Not started | |
+| 2 | Backend: database and REST API (Parts 2a–2b) | In progress (Part 2b) | |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Not started | |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Not started | |
 | 5 | Patient drawer and end-to-end quality (Parts 5a–5b) | Not started | |
@@ -595,3 +595,27 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Not done here, for Part 2b:** escaping `%`, `_` (and `\`) in search terms. Verify Data Connect's `ilike` escape behavior first. A schema for the `:id` path parameter (UUID) wasn't added; decide 400 vs 404 for malformed IDs in Part 2b.
 - **Payloads:** `@fakey/shared/test/payloads` exports `REJECTED_TEXT`, `SEARCH_LITERAL`, `SEARCH_REJECTED`, `LITERAL_NAME_TEXT` (SQL-shaped but valid names, which must round-trip unchanged through the API), `WRONG_TYPES` and `EXTRA_FIELDS`.
 - **Local Node:** the default `node` on the human's machine is 24 (npm 11). Phase 1 ran installs and tests with Homebrew's Node 22 (`/opt/homebrew/bin`), to match CI and `.nvmrc`.
+
+### Phase 2, Part 2a (2026-12-12)
+
+- **Versions (exact pins):** `firebase-admin` 14.6.0 (needs Node `>=22`), a dependency of `functions/`. The Data Connect emulator binary that firebase-tools 15.39.0 downloads is `dataconnect-emulator-3.4.30`.
+- **Config:** service `fakey`, location `us-central1`, connector `api`, Cloud SQL instance `fakey-fdc`, database `fdcdb` (`dataconnect/dataconnect.yaml`, written from the CLI's own `init` template). Phase 3 provisions the real instance with these names, or updates them.
+- **How the API calls Data Connect:** `getDataConnect({ serviceId, location, connector })` then `executeQuery(name, variables)` / `executeMutation(name, variables)` (`functions/src/db/client.ts`). Admin calls bypass `@auth`, so every operation is `NO_ACCESS`. The SDK uses the emulator when `DATA_CONNECT_EMULATOR_HOST` is set. `executeGraphql` runs ad hoc GraphQL (used only by test cleanup).
+- **Spike findings** (all verified on the emulator; the docs are silent on most):
+  - `orderBy` can't be a variable in any form (`[Patient_Order!]`, `[Patient_Order!]!`, `Patient_Order!` are all rejected at compile time). A **nullable direction variable per column** works, and null entries are skipped, so one `ListPatients` covers every sort.
+  - `contains` is **case-sensitive and doesn't escape** `%` or `_` (searching `%` matched every row). `pattern: { like, ignoreCase: true }` is case-insensitive (Unicode too, e.g. `él` matches `Él`) and honours backslash escapes. A lone trailing `\` is an error ("Invalid data"). The API escapes `\`, `%`, `_`.
+  - A filter variable that is **omitted** is ignored, but a `like` pattern sent as **`null` is an error**. `eq: null` is fine. The API omits unused filters.
+  - A `where` can't mix `_and`/`_or` with plain fields at one level; put everything inside `_and`.
+  - `_count` works with `where`; selecting `status` with `_count` groups by status (missing statuses are absent, the API fills zeros).
+  - `@transaction` is all-or-nothing (a failing second step rolled the first back). `response.patient_insert.id` passes the new ID to the next step.
+  - `_updateMany(where: id + version + deletedAt null)` returns the **row count**, and `@check(expr: "this == 1", message: "EDIT_CONFLICT")` aborts the transaction. Two simultaneous edits with the same version: exactly one succeeds.
+  - `@unique` on a nullable column works; NULLs don't clash. Two simultaneous identical creates: exactly one succeeds. The error is `data-connect/query-error` with message `violates SQL unique constraint: patient_dedupeKey_uidx (aborted)`.
+  - `version_update: { inc: 1 }` and `updatedAt_expr: "request.time"` work inside `_updateMany` data.
+  - IDs come back as **32 hex digits without dashes**; dashed and uppercase input are accepted. Invalid UUIDs and dates (`2023-02-29`) are rejected by Data Connect with a `query-error`.
+  - Timestamps come back with microseconds (`…47.477841Z`).
+  - The emulator (PGlite) uses **C collation**: `Zed` sorts before `adam`. Accepted as is (D-045, pending justification).
+- **Human decisions this part** (via multiple-choice questions): duplicate candidates are fetched by date of birth and filtered with `checkDuplicates` (D-044, pending justification); default collation for sorting (D-045, pending justification); search text matches as a whole against each field (spec updated).
+- **Production unknowns for Phase 3:** the error messages above were seen on the emulator only. `functions/src/db/errors.ts` matches them loosely (`/unique constraint/` + `/dedupe_?key/`, prefix `EDIT_CONFLICT`); re-check against Cloud SQL after the first deploy. Also check production's collation.
+- **Tests:** `npm test -w functions` = `firebase emulators:exec --only dataconnect --project demo-fakey "vitest run"`; `test:unit` runs Vitest alone. Test files run one at a time (`fileParallelism: false`) because they share one database and reset it before each test.
+- **Resume at Part 2b.** The database layer `functions/src/db/` is ready for the API: `getPatient` returns `null` for missing or deleted patients; `updatePatient(id, version, fromStatus, fullFields)` takes the **merged full record** (the API reads the patient, applies the PATCH, runs the duplicate check, then writes); it throws `EditConflictError` / `DuplicateKeyError`.
+

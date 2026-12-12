@@ -1,0 +1,130 @@
+# Write operations used by the API (functions/src/db). Every value is a
+# variable. All operations are NO_ACCESS: only the Admin SDK can run them.
+
+# Creates a patient and its initial status history row in one transaction.
+# A clash on the unique dedupeKey aborts both (D-039).
+mutation CreatePatient(
+  $firstName: String!
+  $middleName: String
+  $lastName: String!
+  $dateOfBirth: Date!
+  $status: PatientStatus!
+  $street1: String!
+  $street2: String
+  $city: String!
+  $state: String!
+  $zip: String!
+  $dedupeKey: String!
+) @auth(level: NO_ACCESS) @transaction {
+  patient_insert(
+    data: {
+      firstName: $firstName
+      middleName: $middleName
+      lastName: $lastName
+      dateOfBirth: $dateOfBirth
+      status: $status
+      street1: $street1
+      street2: $street2
+      city: $city
+      state: $state
+      zip: $zip
+      dedupeKey: $dedupeKey
+    }
+  )
+  patientStatusHistory_insert(
+    data: { patientId_expr: "response.patient_insert.id", toStatus: $status }
+  )
+}
+
+# Replaces every editable field, but only if the patient is not deleted and
+# still has the version the edit started from (D-040). The check and the update
+# are one statement; if no row matched, @check aborts with EDIT_CONFLICT.
+# Used when the status is unchanged, so no history row is written.
+mutation UpdatePatient(
+  $id: UUID!
+  $version: Int!
+  $firstName: String!
+  $middleName: String
+  $lastName: String!
+  $dateOfBirth: Date!
+  $status: PatientStatus!
+  $street1: String!
+  $street2: String
+  $city: String!
+  $state: String!
+  $zip: String!
+  $dedupeKey: String!
+) @auth(level: NO_ACCESS) @transaction {
+  patient_updateMany(
+    where: { id: { eq: $id }, version: { eq: $version }, deletedAt: { isNull: true } }
+    data: {
+      firstName: $firstName
+      middleName: $middleName
+      lastName: $lastName
+      dateOfBirth: $dateOfBirth
+      status: $status
+      street1: $street1
+      street2: $street2
+      city: $city
+      state: $state
+      zip: $zip
+      dedupeKey: $dedupeKey
+      version_update: { inc: 1 }
+      updatedAt_expr: "request.time"
+    }
+  ) @check(expr: "this == 1", message: "EDIT_CONFLICT")
+}
+
+# The same update when the status changes: also writes a history row, in the
+# same transaction. The version check guarantees $fromStatus is still current.
+mutation UpdatePatientWithStatusChange(
+  $id: UUID!
+  $version: Int!
+  $fromStatus: PatientStatus!
+  $firstName: String!
+  $middleName: String
+  $lastName: String!
+  $dateOfBirth: Date!
+  $status: PatientStatus!
+  $street1: String!
+  $street2: String
+  $city: String!
+  $state: String!
+  $zip: String!
+  $dedupeKey: String!
+) @auth(level: NO_ACCESS) @transaction {
+  patient_updateMany(
+    where: { id: { eq: $id }, version: { eq: $version }, deletedAt: { isNull: true } }
+    data: {
+      firstName: $firstName
+      middleName: $middleName
+      lastName: $lastName
+      dateOfBirth: $dateOfBirth
+      status: $status
+      street1: $street1
+      street2: $street2
+      city: $city
+      state: $state
+      zip: $zip
+      dedupeKey: $dedupeKey
+      version_update: { inc: 1 }
+      updatedAt_expr: "request.time"
+    }
+  ) @check(expr: "this == 1", message: "EDIT_CONFLICT")
+  patientStatusHistory_insert(data: { patientId: $id, fromStatus: $fromStatus, toStatus: $status })
+}
+
+# Soft delete: sets deletedAt and clears dedupeKey so the same person can be
+# added again (D-039). Returns the number of rows changed (0 if missing or
+# already deleted).
+mutation SoftDeletePatient($id: UUID!) @auth(level: NO_ACCESS) {
+  patient_updateMany(
+    where: { id: { eq: $id }, deletedAt: { isNull: true } }
+    data: {
+      deletedAt_expr: "request.time"
+      updatedAt_expr: "request.time"
+      dedupeKey: null
+      version_update: { inc: 1 }
+    }
+  )
+}

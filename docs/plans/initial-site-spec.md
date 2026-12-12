@@ -96,6 +96,7 @@ The API checks for duplicates whenever a patient is created or edited. It compar
 - **No match → saved normally.**
 - Twins (same last name, date of birth and address, different first name) don't match the key, so they save with no warning.
 - Edits run the same check, excluding the patient being edited.
+- **Finding candidates (D-044):** the API fetches the non-deleted patients with the same date of birth (an indexed query) and compares names and addresses with the shared normalization above.
 - **Race-proof (D-039):** the API's check gives friendly responses, but the database has the final say. The `dedupeKey` column has a unique constraint, so if two identical creates or edits arrive at the same moment and both pass the API's check, Postgres rejects the second. The API turns that rejection into the same `409 DUPLICATE_PATIENT`.
 
 ### Concurrent edits (D-040)
@@ -147,7 +148,8 @@ In order:
 
 - **Partial-match search** with a toggle next to the search bar:
   - **Names** (default): first, middle and last name.
-  - **Address**: street, city, state, ZIP.
+  - **Address**: street 1, street 2, city, state, ZIP.
+  - The search text is matched as a whole, case-insensitively, against each field; a patient matches if any one field contains it. So "Smi" finds Smith, but "Ann Smith" doesn't match across first and last name.
 - **Filter by status.**
 - **Sorting:** every column is tri-state sortable. Clicking a header cycles ascending → descending → default. The default order is newest-added first (`createdAt` descending).
 - **Pagination.**
@@ -416,7 +418,7 @@ Patient 1 ──── * PatientStatusHistory
 
 - The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes. The patient update and the history insert happen together, so they can't drift apart.
 - Normal queries exclude rows where `deletedAt` is set.
-- `updatedAt` is set by the API on every update.
+- `updatedAt` is set by the database on every update.
 - `version` goes up by 1 on every update. An update only applies if the version it was based on still matches.
 - `dedupeKey` is recomputed on every create and edit and cleared on soft delete. Because a unique column allows any number of NULLs, deleted patients never block re-adding the same person.
 

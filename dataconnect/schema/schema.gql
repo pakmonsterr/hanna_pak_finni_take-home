@@ -1,0 +1,42 @@
+# Fakey database schema. Source of truth: docs/live/database.md.
+
+"A patient's current status (D-011)."
+enum PatientStatus {
+  INQUIRY
+  ONBOARDING
+  ACTIVE
+  CHURNED
+}
+
+"One patient. Rows are soft-deleted by setting deletedAt (D-012)."
+type Patient @table {
+  id: UUID! @default(expr: "uuidV4()")
+  firstName: String!
+  middleName: String
+  lastName: String!
+  "Calendar date (Postgres date), never a timestamp."
+  dateOfBirth: Date! @index
+  status: PatientStatus!
+  street1: String!
+  street2: String
+  city: String!
+  state: String!
+  zip: String!
+  createdAt: Timestamp! @default(expr: "request.time") @index
+  updatedAt: Timestamp! @default(expr: "request.time")
+  deletedAt: Timestamp
+  "Optimistic-locking version (D-040): starts at 1, +1 on every update."
+  version: Int! @default(value: 1)
+  "Normalized name + DOB + address while active, null once deleted (D-039)."
+  dedupeKey: String @unique
+}
+
+"One row per status change, including the initial status (D-011)."
+type PatientStatusHistory @table {
+  id: UUID! @default(expr: "uuidV4()")
+  patient: Patient!
+  "Null for the initial status set on creation."
+  fromStatus: PatientStatus
+  toStatus: PatientStatus!
+  changedAt: Timestamp! @default(expr: "request.time")
+}

@@ -18,9 +18,10 @@ web/         React + Vite frontend (workspace)
 functions/   Express API on Cloud Functions (workspace)
 shared/      Zod schemas and inferred types (workspace)
 docs/        Specs, plans, decisions and live docs
+dataconnect/ Data Connect schema and operations
 ```
 
-`dataconnect/`, `scripts/` and `e2e/` are added in later phases.
+`scripts/` and `e2e/` are added in later phases.
 
 ## Prerequisites
 
@@ -50,12 +51,13 @@ The Firebase project ID is set in `.firebaserc`.
 
 Run from the repo root:
 
-| Script              | What it does                             |
-| ------------------- | ---------------------------------------- |
-| `npm run lint`      | ESLint, then a Prettier formatting check |
-| `npm run format`    | Formats every file with Prettier         |
-| `npm run typecheck` | `tsc --noEmit` in every workspace        |
-| `npm test`          | Vitest in every workspace                |
+| Script                           | What it does                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------ |
+| `npm run lint`                   | ESLint, then a Prettier formatting check                                       |
+| `npm run format`                 | Formats every file with Prettier                                               |
+| `npm run typecheck`              | `tsc --noEmit` in every workspace                                              |
+| `npm test`                       | Vitest in every workspace. `functions/` runs inside the Data Connect emulator. |
+| `npm run emulators -w functions` | Starts the Data Connect emulator (project `demo-fakey`) for manual testing     |
 
 Local development, seeding and deploys are documented here as later phases add them.
 

@@ -8,12 +8,15 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "firebase emulators:exec --only dataconnect --project demo-fakey \"vitest run\"",
+    "test:unit": "vitest run",
+    "emulators": "firebase emulators:start --only dataconnect --project demo-fakey"
   },
   "devDependencies": {
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@fakey/shared": "0.0.0"
+    "@fakey/shared": "0.0.0",
+    "firebase-admin": "14.6.0"
   }
 }
