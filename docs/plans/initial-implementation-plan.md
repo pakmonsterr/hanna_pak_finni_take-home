@@ -1,0 +1,553 @@
+# Initial Implementation Plan
+
+_Last updated: 2026-12-12_
+
+The phased plan for building the first version of Fakey from `docs/plans/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then end-to-end tests and release. Every phase ends with tests that must pass before the next phase starts.
+
+Out of scope: auth (`plans/authentication.md`) and theming (`plans/UI-theming.md`).
+
+---
+
+## Progress tracker
+
+The agent updates this table at the end of every phase.
+
+| Phase | Name | Status | Commit |
+| ----- | ---- | ------ | ------ |
+| 0 | Foundation and tooling | Not started | |
+| 1 | Shared schemas | Not started | |
+| 2 | Database (Data Connect) | Not started | |
+| 3 | REST API | Not started | |
+| 4 | Seed script | Not started | |
+| 5 | Backend deploy and CI/CD | Not started | |
+| 6 | Frontend foundation | Not started | |
+| 7 | Overview section | Not started | |
+| 8 | Patient table | Not started | |
+| 9 | Patient drawer | Not started | |
+| 10 | End-to-end, accessibility and coverage | Not started | |
+| 11 | Production release | Not started | |
+
+Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`.
+
+---
+
+## Execution rules for agents
+
+These rules exist to limit **context rot** (details from earlier work drifting or being forgotten over a long session) and **hallucination** (confidently using APIs, flags or config that don't exist).
+
+### Context
+
+1. **One phase per session.** Start each phase in a fresh session. Don't carry a phase across sessions unless it's been split (see rule 5).
+2. **Read before you build.** At the start of every phase, read, in this order:
+   - `AGENTS.md`
+   - This file's "Execution rules", "Human action protocol" and the current phase's section
+   - The spec sections the phase lists under **Read first**
+   - Everything in `docs/live/`
+   - The **Handoff notes** at the bottom of this file
+3. **Files are the memory, not the conversation.** Don't rely on remembering earlier phases. Re-read code and docs instead. Anything a later phase needs to know goes in the **Handoff notes** (short facts: versions chosen, gotchas, deviations), or in `docs/live/` if it describes the system.
+4. **Stay inside the phase.** Don't start the next phase's work early, and don't refactor earlier phases' code unless the current phase requires it.
+5. **If a phase gets long,** stop at a task boundary, commit, write a handoff note saying where to resume, and mark the phase `In progress`.
+
+### Avoiding hallucination
+
+6. **Verify every external API before using it.** Check Firebase, Data Connect, Mantine, mantine-react-table, TanStack, Zod, Express middleware and Playwright APIs against one of:
+   - The official docs (fetch the page).
+   - The installed package's type definitions in `node_modules`.
+
+   Don't write calls from memory. Each phase lists its known **Verify first** items, but verify anything else you're unsure of too.
+7. **Pin versions.** Install exact versions (`--save-exact`). Record any version-compatibility constraint in the Handoff notes, e.g. "mantine-react-table X requires Mantine Y".
+8. **Prove risky integrations with a small spike first.** When a phase has a spike task, it must pass before the rest of the phase is built on top of it.
+9. **Never invent config.** For `firebase.json`, `dataconnect.yaml`, GitHub Actions and the like, follow the official docs. Where a CLI generates config, prefer the CLI.
+
+### When reality disagrees with the spec
+
+10. **Stop and ask; don't improvise.** If the docs show the spec can't be built as written, or a library doesn't support something the spec needs:
+    - Stop.
+    - Explain the problem.
+    - Ask the human with multiple-choice options.
+
+    Don't quietly pick a different design.
+11. **New significant decisions** go in `docs/decisions.md` as pending, and the human gives the justification (see `AGENTS.md`).
+12. **Update the spec** when the human approves a change, so the spec never disagrees with the code.
+
+### Quality gates
+
+13. **Never weaken a test to make it pass,** never skip or disable failing tests, and never lower a coverage threshold without the human's approval.
+14. **A phase is done only when** all of these hold:
+    - Lint, typecheck and every test pass locally (and in CI from Phase 0 on).
+    - The phase's **Exit criteria** are met.
+    - `docs/live/` is updated for anything the phase changed.
+    - Any human check is confirmed.
+    - The progress tracker and Handoff notes are updated.
+    - The work is committed.
+15. **Commit** with Conventional Commit messages (e.g. `feat(api): add patient list endpoint`). Commit at least at the end of each phase. Pushing to `main` triggers CI, so push only once all checks pass locally.
+16. **Never touch production** (deploying, seeding, writing data) except in the phases and steps that say so, and only after the human confirms.
+
+---
+
+## Human action protocol
+
+Steps marked **🧑 HUMAN ACTION** need the human: signing in, Firebase or Google Cloud console settings, GitHub secrets, approvals, or looking at the site in a browser. When the agent reaches one:
+
+1. **Stop and notify the human** with:
+   - What's needed and why.
+   - Exact numbered steps, with links and commands in their own code blocks.
+   - What to report back.
+2. **Wait** for the human to confirm. Mark the phase `Blocked (waiting on human)` if the session ends first.
+3. **Verify the result** where possible (e.g. run `firebase projects:list` after login) before continuing.
+
+The agent never enters credentials, creates keys or approves billing itself.
+
+Steps marked **🧑 HUMAN CHECK** are validation: the human looks at something, usually in a browser, and confirms it behaves as described. Each one comes with a checklist.
+
+### All human steps at a glance
+
+| Phase | Type | What |
+| ----- | ---- | ---- |
+| 0 | Action | Log in to the Firebase CLI. Confirm the Firebase project ID. Install Java if the emulators require it. |
+| 0 | Action | Approve pushing to GitHub. |
+| 5 | Action | Provision Data Connect / Cloud SQL in production (possibly a one-time local deploy). |
+| 5 | Action | Create the CI service account and add it to GitHub secrets. |
+| 5 | Check | Open the production API URL in a browser. |
+| 5 | Action | Approve seeding production. |
+| 6–9 | Check | Open the local app in a browser and run through each phase's checklist. |
+| 10 | Check | Confirm CI is green on GitHub. |
+| 11 | Check | Final acceptance test of the live site. |
+| 11 | Action | Approve moving the spec to `docs/implemented/`. |
+
+---
+
+## Confirmed values (D-037)
+
+Numbers the spec left open, confirmed by the human.
+
+| Value | Confirmed | Notes |
+| ----- | -------- | ----- |
+| Rate limit | 300 requests / minute / IP | Generous for normal use with debounced search. The seed script throttles under it: about 1,500 requests in about 5–6 minutes. |
+| Request body limit | 10 KB | One patient is well under 1 KB. |
+| Search text max length | 100 characters | |
+
+---
+
+## Phase 0: Foundation and tooling
+
+**Goal:** an empty but fully wired monorepo, where lint, typecheck and tests all run locally and in CI.
+
+**Read first:** spec sections *Local development and deployment*, *Testing → Tools*, *Testing → CI and deploys*.
+
+**Verify first:**
+- Node 22 support in Cloud Functions (official docs).
+- Current npm workspaces behavior.
+- The Firebase CLI version, and that it can be installed as a dev dependency (`firebase-tools`) so its version is pinned.
+- Whether the emulators the project needs (Functions, Data Connect, Hosting) require Java.
+
+**Tasks:**
+1. Root `package.json` with npm workspaces `web`, `functions` and `shared`. `engines.node` set to 22, `.nvmrc` at 22.
+2. TypeScript base config (`tsconfig.base.json`, strict mode) extended by each workspace.
+3. ESLint (typescript-eslint; React Hooks rules for `web/`) and Prettier. Root scripts `lint`, `format`, `typecheck`, `test`.
+4. Vitest configured in each workspace, plus a root script that runs them all. One placeholder test per workspace, to prove wiring.
+5. `.gitignore` (node_modules, build output, `.env*` except `.env.example`, emulator data, coverage), `.env.example`, `.editorconfig`.
+6. `firebase-tools` as a root dev dependency. `.firebaserc` pointing at the human's project ID.
+7. GitHub Actions workflow `ci.yml`, on push and pull request: install, lint, typecheck, test, `npm audit` (fail on high and critical). Deploy steps come in Phase 5.
+8. A root `README.md` with setup steps (filled out more in later phases).
+
+**🧑 HUMAN ACTION:**
+1. Run `npx firebase login` (opens a browser sign-in) and confirm it worked.
+2. Give the Firebase project ID.
+3. If Java is required and `java -version` fails, install a JDK.
+4. Approve the agent pushing to `main` on GitHub, so CI runs.
+
+**Tests / exit criteria:**
+- `npm run lint`, `npm run typecheck` and `npm test` pass at the root.
+- `npx firebase projects:list` shows the project.
+- The CI workflow runs green on GitHub.
+
+---
+
+## Phase 1: Shared schemas (validation core)
+
+**Goal:** the single source of truth for validation: shared Zod schemas, tested exhaustively. Nothing else depends on external services yet, so this layer is fast and low-risk to build.
+
+**Read first:** spec sections *Validation rules*, *Input security*, *List parameters*, *Errors*, *Testing → Test layers 1* and *Security tests*.
+
+**Verify first:**
+- The installed Zod major version and its API (string checks, `.strict()`, refinements, ISO date handling, `z.infer`).
+- Which Zod major version `mantine-form-zod-resolver` supports. Phase 9 depends on this, so pin a compatible Zod now and record it in the Handoff notes.
+
+**Tasks:**
+1. `shared/` package exports:
+   - Constants: statuses, state codes (50 states, DC, PR, GU, VI, AS, MP), page sizes, sortable columns, the search length cap, and date bounds.
+   - Schemas:
+     - `PatientCreateSchema`
+     - `PatientUpdateSchema` (partial, but with at least one field)
+     - `ListQuerySchema` (search, searchMode, status, sort, order, page, pageSize, with defaults)
+     - Response types
+   - Inferred TypeScript types.
+2. Character rules, exactly per the spec:
+   - Names: Unicode letters, spaces, hyphens, apostrophes and periods.
+   - Address: letters, numbers, spaces and `. , # - ' /`.
+   - All fields: trimmed, with control characters rejected.
+3. Date of birth rules:
+   - It's a calendar date string (`YYYY-MM-DD`), never a timestamp.
+   - It's between `1900-01-01` and today, inclusive.
+   - "Today" is computed at validation time, not fixed when the module loads.
+4. A helper that turns Zod errors into the spec's error shape: `{ error: { code, message, fields } }`.
+5. A shared **injection payload list** (`shared/test/payloads.ts`) for reuse by the API tests in Phase 3.
+6. A build setup so `functions/` and `web/` can import `shared/`.
+
+**Tests / exit criteria:**
+- **Boundary tests** for every rule:
+  - Name lengths of 0, 1, 25 and 26 characters.
+  - Dates of birth: 1899-12-31, 1900-01-01, today and tomorrow (use a fixed fake clock).
+  - ZIPs: 4, 5 and 6 digits, letters, and leading zeros.
+  - Every allowed state code, plus invalid ones.
+  - Every allowed and disallowed character, per field.
+  - Unknown fields, whitespace trimming and wrong types.
+- The injection payload suite is rejected (or safely accepted only where it's literal text in search).
+- Property-based tests with fast-check: nothing accepted contains `<` or `>`, and valid inputs pass and produce the same output when parsed again.
+- **Coverage on `shared/` is 100%,** with the threshold enforced in its Vitest config.
+
+---
+
+## Phase 2: Database (Data Connect)
+
+**Goal:** the Postgres schema and every database operation the API needs, running on the local emulator and proven with a spike.
+
+**Read first:** spec sections *Database schema*, *List parameters*, *Input security → SQL injection*. Also `docs/live/database.md`.
+
+**Verify first** (in the official Data Connect docs; these are the highest-risk unknowns in the project):
+- Schema syntax: `@table`, UUID primary key defaults, the `Date` vs `Timestamp` types, enum support, server-set timestamps (e.g. `request.time`), and foreign keys between `PatientStatusHistory` and `Patient`.
+- How a **Cloud Function calls Data Connect operations,** e.g. the Admin SDK and its methods for running predefined operations with variables.
+- Filtering:
+  - Case-insensitive partial match (`contains` vs `pattern`/`ilike`).
+  - Whether `%` and `_` are escaped automatically or need escaping by the API.
+  - `_or` across several fields.
+  - Filtering on null (`deletedAt`).
+- **Dynamic sorting:** can `orderBy` be passed as a variable? If not, the fallback is one operation per allowlisted sort column.
+- Offset and limit pagination, and getting a total count (e.g. aggregate `_count`).
+- **Transactions:** can a mutation update a patient and insert a history row together in one transaction (e.g. `@transaction`)?
+- How the Data Connect emulator runs locally (embedded Postgres or a separate install).
+
+**Tasks:**
+1. **Spike first (rule 8):**
+   - Create a minimal `Patient` table and one query and one mutation.
+   - Run them on the emulator from a tiny Node script, the same way the API will.
+   - Confirm partial-match search, dynamic sorting, count and transactions work as needed.
+   - Write what you learned in the Handoff notes. **If anything the spec relies on isn't supported, stop and ask (rule 10).**
+2. Full schema in `dataconnect/` matching `docs/live/database.md`: `Patient`, `PatientStatusHistory` and the `PatientStatus` enum.
+3. Operations, with every value passed as a variable and never built by string concatenation:
+   - List patients: filters, search (name or address mode), status, sort, pagination, excluding deleted.
+   - Count patients for the same filters.
+   - Stats: total non-deleted and count per status.
+   - Get a patient by ID (non-deleted).
+   - Get status history by patient ID, newest first.
+   - Create a patient together with the initial history row (one transaction).
+   - Update a patient, inserting a history row when the status changed (one transaction).
+   - Soft delete: set `deletedAt`.
+4. Emulator config in `firebase.json`, with an npm script to start it.
+
+**Tests / exit criteria:**
+- Integration tests run every operation against the emulator: create, read, update, status history, soft delete, search in both modes (including `'`, `%` and `_` as literal text), every sort column in both directions, the default order, pagination, counts and stats.
+- `docs/live/database.md` matches the real schema exactly.
+
+---
+
+## Phase 3: REST API
+
+**Goal:** the Express API on Cloud Functions, implementing every endpoint and rule in the spec, tested thoroughly against the emulator.
+
+**Read first:** spec sections *API* (all of it), *Input security*, *Database schema → Rules*, *Testing → Test layers 2* and *Security tests*.
+
+**Verify first:**
+- How to export an Express app as a 2nd-gen HTTPS function in `us-central1` (official docs).
+- `express-rate-limit`'s current API, and Express's `trust proxy` setting for requests arriving through Firebase Hosting (so the real client IP is used).
+- Express body size limits.
+- The **bundling approach** that includes `shared/` in the functions deploy (e.g. esbuild or tsup), and how the Firebase CLI expects the built output.
+
+**Tasks:**
+1. `functions/` app setup:
+   - Express app factory, so tests can create the app without starting a function.
+   - The `/api/v1` router.
+   - `trust proxy`.
+   - JSON body parsing with the size limit.
+   - Rate limiter.
+   - Error handling and a 404 handler.
+2. Validation middleware using the shared schemas for request bodies and query strings, returning the spec's error shape.
+3. The seven endpoints from the spec, calling only the Phase 2 operations. Deleted or missing patients return `404` everywhere. `PATCH` writes a history row only when `status` actually changes.
+4. Errors: `400`, `404`, `413`, `429`, `500`. A `500` never exposes internal details.
+5. The build bundles `shared/` into the functions output.
+6. The Functions emulator serves the API locally at the same paths as in production.
+
+Use the **Confirmed values** table for the rate limit, body limit and search length cap.
+
+**Tests / exit criteria:**
+- Supertest integration tests (with the emulator) for every endpoint and status code:
+  - The error shape and per-field errors.
+  - Every query-parameter allowlist, pagination and page sizes.
+  - Both search modes, the status filter, sorting and the default order.
+  - Soft delete (`404` afterwards, and hidden from the list and stats).
+  - History written on create and on status change only.
+  - `429` once the rate limit is exceeded, and `413` for oversized bodies.
+- The injection payload suite is run against every endpoint that takes input.
+- Property-based test: any valid patient is created, then fetched, and comes back unchanged.
+- **API coverage of at least 90%,** enforced.
+- A manual `curl` against the Functions emulator returns the expected JSON.
+- `docs/live/architecture.md` describes the backend as built.
+
+---
+
+## Phase 4: Seed script
+
+**Goal:** a reproducible script that loads the 1,000 fictional patients through the API, plus a small-seed mode for tests.
+
+**Read first:** spec section *Seed data* (all of it).
+
+**Verify first:** the `@faker-js/faker` API (seeding, person and location helpers) in the installed version.
+
+**Tasks:**
+1. `scripts/seed/`:
+   - A generator that uses Faker with a fixed seed and mixes in hand-written edge cases for every row of the coverage table.
+   - It checks every record against the shared schemas before sending.
+2. A loader that sends requests to a configurable API base URL (emulator or production):
+   - `POST` each patient.
+   - `PATCH` some patients through status progressions.
+   - `DELETE` about 20 patients.
+   - Throttled under the rate limit, with progress output and retries on `429`.
+3. A double-seed guard: check `GET /patients/stats` and stop if any patients exist.
+4. A `--small` mode (about 50 patients that still cover the key edge cases) for end-to-end tests.
+5. A `--dry-run` mode that generates and validates the data but sends nothing.
+
+**Tests / exit criteria:**
+- Unit tests show the generated data meets **every** coverage requirement:
+  - Name length extremes, with and without a middle name, every special character type.
+  - With and without Street 2, every state code, leading-zero ZIPs, date-of-birth boundaries.
+  - The status skew, within tolerance.
+- The generator is deterministic: the same seed gives the same output, apart from the "today" date boundary.
+- Running a full seed against the emulator finishes, and `GET /patients/stats` shows the expected non-deleted total and status counts.
+- Running the seed a second time is refused by the guard.
+
+---
+
+## Phase 5: Backend deploy and CI/CD
+
+**Goal (D-036):** the backend running in production, reached through the Hosting rewrite, deployed by CI, and seeded. Deploying the backend before building the frontend surfaces production-only problems (provisioning, permissions, routing) early, while the system is still small.
+
+**Read first:** spec sections *Deploys*, *Config and secrets*, *CI and deploys*, *API → Infrastructure*.
+
+**Verify first:**
+- The Hosting `rewrites` syntax for 2nd-gen functions (function ID and region).
+- How `firebase deploy` provisions the Data Connect service and Cloud SQL instance (and whether there's a free trial or tier choice), and whether that first deploy needs interactive confirmation.
+- Strict-mode schema migration for Data Connect deploys.
+- **The exact IAM roles** a CI service account needs to deploy Hosting, Functions and Data Connect.
+- How to authenticate the Firebase CLI in GitHub Actions with a service account.
+
+**Tasks:**
+1. `firebase.json`: Hosting serves a placeholder `index.html`, with a rewrite from `/api/**` to the function in `us-central1`. Functions and Data Connect deploy config.
+2. Production config: any secrets through `defineSecret` / Secret Manager, documented in `.env.example` and the README.
+3. **🧑 HUMAN ACTION: provision production.** The agent gives the exact steps for creating the Data Connect service and Cloud SQL instance in `us-central1` (console or CLI). If the first deploy needs interactive confirmation, the human runs that one deploy locally; this is the only manual deploy (a one-time bootstrap approved in D-036).
+4. **🧑 HUMAN ACTION: CI credentials.** The agent gives the exact roles and steps. The human:
+   - Creates the service account and key (or sets up keyless auth, if the docs recommend it).
+   - Adds it as a GitHub Actions secret.
+   - Confirms the secret's name to the agent.
+5. Add a `deploy` job to `ci.yml`: on pushes to `main`, after every check passes, deploy Data Connect (strict mode), Functions and Hosting.
+6. Push and watch the first CI deploy.
+7. **🧑 HUMAN CHECK:** open `https://<project-id>.web.app/api/v1/patients/stats` in a browser and confirm it returns JSON (all counts 0).
+8. **🧑 HUMAN ACTION:** approve seeding production. Then the agent runs the seed script against the production URL.
+
+**Tests / exit criteria:**
+- The CI deploy job succeeds.
+- Production `GET /api/v1/patients/stats` returns the expected seeded counts, and `GET /api/v1/patients` returns a page of patients.
+- A request with an invalid query parameter in production returns the `400` error shape (routing and validation both work).
+- `docs/live/architecture.md` documents the deployed setup (URLs, region, CI deploy flow).
+
+---
+
+## Phase 6: Frontend foundation
+
+**Goal:** the React app shell: providers, API client, URL state and the page layout, talking to the local API.
+
+**Read first:** spec sections *Page layout*, *Frontend → Libraries, Data fetching, Table state in the URL*, *Local development*.
+
+**Verify first:**
+- **mantine-react-table's supported Mantine version.** Pin Mantine (core, dates, charts, form, notifications) to the major version it supports, and record this in the Handoff notes. If it only supports an older Mantine, flag it to the human before continuing.
+- Vite's dev server proxy config.
+- TanStack Query's current API (`useQuery`, `placeholderData` / keeping the previous data, invalidation).
+- The Mantine provider setup for the installed version.
+
+**Tasks:**
+1. `web/` Vite + React + TypeScript app. Vite proxies `/api` to the Functions emulator.
+2. Providers: Mantine (with default theme, since theming is deferred), Notifications, TanStack Query.
+3. A typed API client using the shared types. It parses the error shape into a typed error.
+4. A URL state hook: reads and writes search, searchMode, status, sort, order, page and pageSize, validated with the shared `ListQuerySchema` so bad URLs fall back to defaults.
+5. Page layout: the "Fakey" title, the overview placeholder and the table placeholder.
+6. Date formatting helper for `DD-MMM-YYYY` (D-027). Calendar dates are never shifted by time zone.
+7. A single `npm run dev` script that starts the emulators and the Vite dev server together.
+
+**🧑 HUMAN CHECK:** run `npm run dev`, open `http://localhost:5173`, and confirm:
+- The "Fakey" title shows.
+- The layout placeholders appear in order.
+- No errors appear in the browser console.
+
+**Tests / exit criteria:**
+- Component and unit tests: the API client (success and error shape), URL state round-trips and the invalid-URL fallback, and the date formatter (including dates near midnight and around time zone changes).
+- `docs/live/site-behavior.md` describes the page structure as built.
+
+---
+
+## Phase 7: Overview section
+
+**Goal:** the Patient Count and the status donut, driven by `GET /patients/stats`.
+
+**Read first:** spec sections *Page layout*, *Display*, *Loading, empty and error states*.
+
+**Verify first:** the `@mantine/charts` `DonutChart` API (data format, click handlers on slices, and the peer dependencies it needs).
+
+**Tasks:**
+1. Patient Count card: the total of non-deleted patients, in a large font.
+2. Breakdown card: a donut with one slice per status and a consistent status-to-color map. The map is shared with the badges in Phase 8. Colors are placeholders until theming.
+3. Clicking a slice sets `status` in the URL and resets `page` to 1.
+4. Skeletons while loading, and an error toast with Retry if the request fails.
+
+**🧑 HUMAN CHECK:** with the emulator seeded, open the app and confirm:
+- The count matches the seeded total.
+- The donut shows four statuses in roughly the seeded proportions.
+- Clicking a slice changes the URL's `status`.
+
+**Tests / exit criteria:**
+- Component tests: the count renders, the donut gets the right data, clicking a slice updates the URL, skeletons show while loading, and an error shows a toast.
+- `docs/live/site-behavior.md` is updated.
+
+---
+
+## Phase 8: Patient table
+
+**Goal:** the full patient table, with search, toggle, filter, tri-state sorting and pagination, all server-side.
+
+**Read first:** spec sections *Patient table columns*, *Patient list tools*, *Toolbar*, *Display*, *Loading, empty and error states*.
+
+**Verify first:**
+- mantine-react-table's manual (server-side) sorting, pagination and filtering options.
+- Its sort-removal setting, for the third click in tri-state sorting.
+- How to make rows clickable.
+- The page-size options setting.
+- Its loading overlay.
+
+**Tasks:**
+1. Ten columns, in the spec's order. The Street column combines Street 1 and 2. Dates are formatted `DD-MMM-YYYY`. Status shows as a colored badge using the Phase 7 color map.
+2. All table state comes from and goes to the URL (Phase 6 hook). Sorting cycles ascending → descending → off, and off means newest first.
+3. Toolbar: a search box with a ~300 ms debounce, the Names/Address toggle, the status filter, and an **Add patient** button. Leave the button's action as a stub until Phase 9.
+4. Pagination with page sizes 25, 50 and 100. Changing filters, search or page size resets to page 1.
+5. Previous rows stay visible under a loading overlay while the next page loads. Skeleton rows on first load.
+6. Empty states: "No patients yet" with **Add patient**, and "No patients match" with **Clear filters**.
+7. Clicking a row opens the drawer. Stub it until Phase 9.
+
+**🧑 HUMAN CHECK:** open the app and confirm:
+- All 10 columns show, in order.
+- Searching "mit" in Names mode finds names containing "mit".
+- Address mode finds patients by city or ZIP.
+- The status filter works, and the donut click from Phase 7 filters the table.
+- Every column cycles ascending, descending, default.
+- Page sizes 25, 50 and 100 work.
+- Refreshing the page keeps all filters, and the back button works.
+- Both empty states appear when expected.
+
+**Tests / exit criteria:**
+- Component tests: tri-state sort cycling, URL read and write, debounced search, the search-mode toggle, the status filter, page size changes, both empty states, and the loading overlay keeping rows on screen.
+- `docs/live/site-behavior.md` is updated.
+
+---
+
+## Phase 9: Patient drawer
+
+**Goal:** view, history, create, edit and delete, in the side drawer.
+
+**Read first:** spec sections *Patient operations*, *Viewing and editing a patient*, *Side drawer*, *Forms*, *Validation rules*, *Loading, empty and error states*.
+
+**Verify first:**
+- The `@mantine/form` API, plus `mantine-form-zod-resolver` working with the pinned Zod version (from the Phase 1 handoff note).
+- The `@mantine/dates` `DateInput` options: min and max dates, `valueFormat`, and a custom date parser so typed `DD-MMM-YYYY` input is accepted.
+- The searchable `Select` behavior for the state dropdown.
+- The Mantine `Drawer` and `modals` / `Modal` APIs.
+
+**Tasks:**
+1. Drawer with three modes: **view** (details, status history newest first, Edit and Delete buttons), **edit** and **create**. Clicking a row opens view; **Add patient** opens create.
+2. Form built with `@mantine/form` and the shared Zod schemas:
+   - Inline errors.
+   - The date of birth `DateInput` limited to 01-Jan-1900 through today, accepting typed `DD-MMM-YYYY`.
+   - A searchable state dropdown that jumps to the match as you type.
+   - A status dropdown.
+   - Edits send only the changed fields (`PATCH`).
+3. API `fields` errors are shown on the matching inputs.
+4. Closing with unsaved changes asks "Discard unsaved changes?".
+5. Delete: a confirm dialog ("Delete Jane Smith?"), then a soft delete, a toast, the drawer closes, and the list and stats refresh.
+6. After create or edit: a success toast, and the list, stats and history refresh.
+
+**🧑 HUMAN CHECK:** open the app and confirm:
+- Adding a patient works, invalid input shows inline errors, and typing a date like `14-Mar-1988` works.
+- Opening a row shows its details and history.
+- Editing a status adds a history row.
+- Closing with unsaved edits asks to discard.
+- Deleting asks to confirm, removes the patient from the table, and lowers the count and donut.
+
+**Tests / exit criteria:**
+- Component tests: inline form errors (client and API), state dropdown typing, date input bounds and typed parsing, the discard dialog, the delete confirm and toast, history rendering, and only changed fields being sent.
+- `docs/live/site-behavior.md` is updated.
+
+---
+
+## Phase 10: End-to-end, accessibility and coverage
+
+**Goal:** prove the whole system works together in a real browser, enforce every quality gate in CI, and add the production smoke test.
+
+**Read first:** spec sections *Testing* (all of it), *CI and deploys*.
+
+**Verify first:**
+- Playwright setup with a `webServer` that starts the emulators and the app.
+- The `@axe-core/playwright` API.
+- How to run the Firebase emulators in GitHub Actions (including Java, if required).
+
+**Tasks:**
+1. Playwright end-to-end suite against the emulators, with a fresh `--small` seed per run, covering every flow in the spec's Test layer 4.
+2. axe scans of the main page, the open drawer, the form with errors and the dialogs. Fix any violations found.
+3. Production smoke test (`e2e/smoke/`): **strictly read-only,** checking that the page loads, the count and donut show, rows appear, and search and filter return results.
+4. Enforce the frontend coverage threshold of 70%. Confirm the `shared/` threshold (100%) and the API threshold (90%) are enforced.
+5. CI:
+   - The end-to-end and axe suite runs on every push and pull request.
+   - Coverage gates must pass.
+   - The deploy job builds the web app and runs the production smoke test after deploying.
+
+**🧑 HUMAN CHECK:** confirm the CI run on GitHub is green, including end-to-end, coverage and the deploy with its smoke test.
+
+**Tests / exit criteria:**
+- Every test layer passes in CI.
+- The coverage thresholds are enforced.
+- The smoke test passes against production.
+
+---
+
+## Phase 11: Production release
+
+**Goal:** the finished first version live in production, with docs that match it.
+
+**Read first:** this whole plan's tracker and Handoff notes, plus `docs/live/`.
+
+**Tasks:**
+1. Push the final state to `main`, and confirm the CI deploy and smoke test pass.
+2. **🧑 HUMAN CHECK: acceptance test** on `https://<project-id>.web.app`. Run through the Phase 7, 8 and 9 checklists against production, and check that refreshing the page and opening a shared link both restore the same view.
+3. Final docs pass:
+   - The README covers setup, local development, testing, seeding and deploys.
+   - Every decision made during implementation is logged with the human's justification.
+4. **🧑 HUMAN ACTION:** approve moving `initial-site-spec.md` and this plan to `docs/implemented/`. Then the agent moves them.
+
+**Exit criteria:**
+- The acceptance test passes.
+- Every phase in the tracker is marked `Done`.
+- The specs are archived in `docs/implemented/`.
+
+---
+
+## Handoff notes
+
+Short facts that later phases need: versions pinned, compatibility constraints, spike findings, deviations from the spec (with the human's approval) and where to resume a split phase. Newest at the bottom.
+
+_None yet._
