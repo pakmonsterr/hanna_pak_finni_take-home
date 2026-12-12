@@ -29,8 +29,8 @@ React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), ma
 | `src/api/client.ts` | Typed `fetch` client for `/api/v1` using shared's types. Any failure throws `ApiRequestError` with the HTTP status (0 for network errors) and the API's error body (`null` if the response wasn't in the API's shape, e.g. the platform's HTML 400). |
 | `src/api/queries.ts` | `usePatientList` (keeps the previous page as placeholder data) and `usePatientStats`. Keys start with `['patients']`, so one invalidation refetches both. |
 | `src/state/url-state.ts` | `useListQuery`: table state in the URL query string, parsed with shared's `ListQuerySchema`. Invalid or unknown parameters are dropped one by one; defaults are left out of the URL. No router: `useSyncExternalStore` over `location.search` and `popstate`. |
-| `src/lib/format-date.ts` | `DD-MMM-YYYY`. Calendar dates are read from their text (never shifted by time zone); timestamps use the viewer's local date. |
-| `src/lib/use-error-toast.tsx` | A persistent error toast with Retry while a query fails. |
+| `src/utils/format-date.ts` | `DD-MMM-YYYY`. Calendar dates are read from their text (never shifted by time zone); timestamps use the viewer's local date. |
+| `src/utils/use-error-toast.tsx` | A persistent error toast with Retry while a query fails. |
 | `src/status.ts` | Status labels and the status → color map shared by the donut and badges. |
 | `src/overview/Overview.tsx` | Patient Count and the donut with a clickable legend. |
 | `src/table/` | `PatientTable` (toolbar + mantine-datatable), `columns.tsx` (the ten columns), `sort.ts` (`nextSort`, the tri-state cycle). |

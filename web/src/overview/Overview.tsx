@@ -6,7 +6,7 @@ import { Card, Group, SimpleGrid, Skeleton, Stack, Text, UnstyledButton } from '
 import { DonutChart } from '@mantine/charts';
 import { PATIENT_STATUSES, type PatientStatus } from '@fakey/shared';
 import { usePatientStats } from '../api/queries';
-import { useErrorToast } from '../lib/use-error-toast';
+import { useErrorToast } from '../utils/use-error-toast';
 import { useListQuery } from '../state/url-state';
 import { STATUS_COLORS, STATUS_LABELS } from '../status';
 

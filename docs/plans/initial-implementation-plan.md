@@ -594,6 +594,7 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
   - `emptyState` sits in an overlay with `pointer-events: none`; its buttons need `pointer-events: auto`.
   - In jsdom, columns only render if `matchMedia('')` matches (each column's `visibleMediaQuery` defaults to `''`), and it calls `element.scrollTo`. Both are stubbed in `web/test/setup.ts`.
   - Long unbroken text (the seed's 100-character streets) stretches columns; Street and City wrap with `overflow-wrap: anywhere` and have set widths.
+- **Never name a source folder `lib/`:** `.gitignore` and the ESLint config ignore `lib/` as build output, so files there are silently left out of git and lint (Phase 4's first push failed CI this way). Web helpers live in `web/src/utils/`.
 - **DonutChart:** slice clicks via `pieProps.onClick(sector, index)` (Recharts 3 `Pie`); the index maps to `PATIENT_STATUSES`. Recharts draws nothing in jsdom, so the Overview test mocks `@mantine/charts`.
 - **URL state:** no router. `useListQuery` (`web/src/state/url-state.ts`) uses `useSyncExternalStore` over `window.location.search` and `popstate`; updates `pushState` (search typing uses `replaceState`). Every update resets `page` to 1 unless it sets `page`.
 - **Dev:** `npm run dev` starts the Data Connect + Functions emulators and Vite (http://localhost:5173), which proxies `/api` to `http://127.0.0.1:5001/demo-fakey/us-central1/api`. The emulator starts empty: run `npm run seed -- --small` (about 15 s) or the full seed.

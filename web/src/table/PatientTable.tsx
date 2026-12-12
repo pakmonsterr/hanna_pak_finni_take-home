@@ -24,7 +24,7 @@ import {
   type SortableColumn,
 } from '@fakey/shared';
 import { usePatientList } from '../api/queries';
-import { useErrorToast } from '../lib/use-error-toast';
+import { useErrorToast } from '../utils/use-error-toast';
 import { useListQuery } from '../state/url-state';
 import { STATUS_LABELS } from '../status';
 import { COLUMNS } from './columns';

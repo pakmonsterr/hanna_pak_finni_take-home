@@ -2,7 +2,7 @@
 import { Badge } from '@mantine/core';
 import type { DataTableColumn } from 'mantine-datatable';
 import type { Patient } from '@fakey/shared';
-import { formatDate } from '../lib/format-date';
+import { formatDate } from '../utils/format-date';
 import { STATUS_COLORS, STATUS_LABELS } from '../status';
 
 /** Long unbroken text (e.g. a 100-character street) wraps instead of widening the table. */
