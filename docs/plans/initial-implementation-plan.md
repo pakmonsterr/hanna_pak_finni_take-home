@@ -14,7 +14,7 @@ The agent updates this table at the end of every phase.
 
 | Phase | Name | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| 0 | Foundation and tooling | Blocked (waiting on human) | |
+| 0 | Foundation and tooling | Done | 97f57c3 |
 | 1 | Shared schemas | Not started | |
 | 2 | Database (Data Connect) | Not started | |
 | 3 | REST API | Not started | |
@@ -577,3 +577,5 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **TypeScript config:** module `ESNext` with `moduleResolution: Bundler`, because the API will be bundled (Phase 3) and the web app built by Vite. Each workspace sets `types` explicitly, since TypeScript 6 defaults it to `[]`.
 - **ESLint** uses typed linting (`projectService`): every linted `.ts` file must be in a workspace `tsconfig.json` `include`. Root `*.js` config files use the default project.
 - **Local npm 11 (Node 24)** has an install-scripts allowlist and skips `re2` and `protobufjs` install scripts (both pulled in by firebase-tools). That's harmless so far. Under Node 22 (npm 10) they run normally.
+- **CI:** the first run on `main` (97f57c3) was green: https://github.com/pakmonsterr/hanna_pak_finni_take-home/actions/runs/49024669052. It uses `actions/checkout@v7` and `actions/setup-node@v7`, with `node-version-file: .nvmrc` and the npm cache.
+- **Open item:** D-041 still needs the human's justification.
