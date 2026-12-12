@@ -12,7 +12,7 @@ import { patientsRouter } from './routes/patients';
 
 /** Each app gets its own in-memory rate-limit store (per function instance). */
 export interface AppOptions {
-  /** Requests per IP per window (default 300, D-037). */
+  /** Requests per IP per window (default 300). */
   rateLimit?: number;
   rateLimitWindowMs?: number;
 }

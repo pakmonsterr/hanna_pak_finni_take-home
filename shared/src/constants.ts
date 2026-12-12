@@ -35,7 +35,7 @@ export const ZIP_LENGTH = 5;
 /** The earliest allowed date of birth. The latest is "today" (see `dates.ts`). */
 export const MIN_DATE_OF_BIRTH = '1900-01-01';
 
-/** Table page sizes (D-014). The first is the default. */
+/** Table page sizes. The first is the default. */
 export const PAGE_SIZES = [25, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 export const DEFAULT_PAGE_SIZE: PageSize = 25;
@@ -61,5 +61,5 @@ export type SortOrder = (typeof SORT_ORDERS)[number];
 export const SEARCH_MODES = ['name', 'address'] as const;
 export type SearchMode = (typeof SEARCH_MODES)[number];
 
-/** Search text cap in code points (D-037). */
+/** Search text cap in code points. */
 export const SEARCH_MAX_LENGTH = 100;

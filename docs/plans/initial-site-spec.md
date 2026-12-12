@@ -8,7 +8,7 @@ Draft spec for the first version of the patient management app, built up as brai
 
 A web app where providers can enter and view patient information, using fictional data only.
 
-## Page layout (D-017)
+## Page layout
 
 The app is a single page, top to bottom:
 
@@ -30,7 +30,7 @@ Each patient record tracks:
 - Status: one of `Inquiry`, `Onboarding`, `Active`, `Churned`
 - Address: structured US address with street 1, optional street 2, city, 2-letter state and ZIP
 
-Status changes are logged in a history table (D-011). Patients are soft-deleted rather than erased (D-012).
+Status changes are logged in a history table (D-011). Patients are soft-deleted rather than erased.
 
 Full schema: see [Database schema](#database-schema) below. Once implemented, `docs/live/database.md` is the source of truth.
 
@@ -95,8 +95,8 @@ The API checks for duplicates whenever a patient is created or edited. It compar
 - **Same key but a different address → warning, can override.** This could be a namesake. The API returns `409` with code `POSSIBLE_DUPLICATE` and the matching patients. The provider can confirm and resend with `?confirmDuplicate=true`, and then it's saved.
 - **No match → saved normally.**
 - Twins (same last name, date of birth and address, different first name) don't match the key, so they save with no warning.
-- Edits run the same check, excluding the patient being edited, but only when the edit changes the first name, last name, date of birth or address (compared after normalization). An edit that changes none of them, e.g. only the status of a confirmed namesake, never warns again (D-048).
-- **Finding candidates (D-044):** the API fetches the non-deleted patients with the same date of birth (an indexed query) and compares names and addresses with the shared normalization above.
+- Edits run the same check, excluding the patient being edited, but only when the edit changes the first name, last name, date of birth or address (compared after normalization). An edit that changes none of them, e.g. only the status of a confirmed namesake, never warns again.
+- **Finding candidates:** the API fetches the non-deleted patients with the same date of birth (an indexed query) and compares names and addresses with the shared normalization above.
 - **Race-proof (D-039):** the API's check gives friendly responses, but the database has the final say. The `dedupeKey` column has a unique constraint, so if two identical creates or edits arrive at the same moment and both pass the API's check, Postgres rejects the second. The API turns that rejection into the same `409 DUPLICATE_PATIENT`.
 
 ### Concurrent edits (D-040)
@@ -144,7 +144,7 @@ In order:
 - Clicking a row opens the patient in the side drawer.
 - Delete is only available inside the drawer, not from the table.
 
-### Patient list tools (D-014)
+### Patient list tools
 
 - **Partial-match search** with a toggle next to the search bar:
   - **Names** (default): first, middle and last name.
@@ -158,7 +158,7 @@ In order:
 
 - **Page size:** 25 rows by default, with an option to show 50 or 100.
 
-## Seed data (D-028)
+## Seed data
 
 The app ships with 1,000 fictional patients so the site looks and behaves like a real practice. No real patient data is ever used.
 
@@ -189,7 +189,7 @@ The app ships with 1,000 fictional patients so the site looks and behaves like a
 ### Loading
 
 - The script loads everything **through the API**, like a real client: `POST` to create, `PATCH` to change status, `DELETE` to soft delete. This exercises real validation and history creation.
-- It **throttles its requests** to stay under the rate limit (D-022), so seeding takes a few minutes.
+- It **throttles its requests** to stay under the rate limit, so seeding takes a few minutes.
 - Because the API sets timestamps, every seeded patient's Date added and history dates fall within the few minutes the script ran.
 - The script can target the **local emulator** or **production**.
 - **Double-seed guard:** before seeding, the script checks `GET /patients/stats` and stops if the database already has patients.
@@ -239,7 +239,7 @@ Testing is thorough, with validation and security covered most heavily.
      - Two simultaneous `PATCH`es with the same `version`: exactly one succeeds.
      - `version` goes up by 1 on each successful update.
      - A `PATCH` missing `version` is rejected with `400`.
-3. **Component tests:**
+3. **Component tests** (the key behaviors only; there's no frontend coverage gate, D-049):
    - Inline form errors, including errors returned by the API.
    - The state dropdown jumps to the match as you type.
    - The date input rejects out-of-range dates.
@@ -252,9 +252,7 @@ Testing is thorough, with validation and security covered most heavily.
    - Tri-state sort cycling.
    - Table state read from and written to the URL.
    - Clicking a donut slice filters the table.
-4. **End-to-end tests:** Playwright drives a real browser through each provider flow: add, search (both modes), filter, sort, page, edit (including a status change and its history), and delete.
-   - **Full suite:** runs against the local Firebase emulators with a small, fresh seed on every run.
-   - **Production smoke test:** after each deploy, a short, strictly read-only check of the live site: the page loads, the count and donut show, patients appear, and search and filter return results. It never creates, edits or deletes. It catches problems the emulators can't, such as the Hosting-to-API routing (D-019) or production settings.
+4. **End-to-end test:** one local Playwright happy-path test against the emulators with a small seed: add a patient, find them by search, edit their status, and delete them. It runs locally with `npm run test:e2e`, not in CI. There's no production smoke test; the final acceptance check is done by hand (D-049).
 
 ### Security tests
 
@@ -267,30 +265,30 @@ Testing is thorough, with validation and security covered most heavily.
   - Unknown and extra fields
   - Wrong types
 - **Property-based tests (fast-check):** thousands of generated inputs that check invariants, e.g. anything the schema accepts is saved and returned unchanged by the API, and no accepted value ever contains `<` or `>`.
-- **Dependency audit:** `npm audit` runs in CI on production dependencies and fails on high or critical advisories (D-041).
+- **Dependency audit:** `npm audit` runs in CI on production dependencies and fails on high or critical advisories.
 
 ### Accessibility
 
-- axe scans run inside the end-to-end tests, covering the main page, the open drawer, the form with errors showing, and the dialogs.
+- One axe scan runs inside the end-to-end test, covering the main page with the drawer open.
 
 ### Coverage
 
-Coverage is enforced, and tests fail if it drops below:
+Coverage is enforced for the shared schemas and the API, and tests fail if it drops below:
 
 | Area | Minimum |
 | ---- | ------- |
 | Shared schemas | 100% |
 | API | 90% |
-| Frontend | 70% |
+| Frontend | Not enforced (D-049) |
 
 ### CI and deploys (D-030)
 
-- **GitHub Actions** runs on every push and pull request: lint, typecheck, all test layers, coverage thresholds and `npm audit` (production dependencies, D-041).
-- **Deploys go through CI:** a push to `main` deploys to Firebase only after every check passes. This needs a Firebase service account stored as a GitHub secret.
+- **GitHub Actions** runs on every push and pull request: lint, typecheck, unit, integration and component tests, coverage thresholds and `npm audit` (production dependencies).
+- **Deploys are manual** (D-049): `npm run deploy` builds and runs `firebase deploy` from a developer machine. CI doesn't deploy.
 
 ## Local development and deployment
 
-### Repo layout (D-031)
+### Repo layout
 
 One repo using **npm workspaces**:
 
@@ -300,7 +298,7 @@ functions/     Express API on Cloud Functions (workspace)
 shared/        Zod schemas and inferred types (workspace, imported by web/ and functions/)
 dataconnect/   Data Connect schema and operations
 scripts/       Seed script
-e2e/           Playwright tests
+e2e/           Playwright end-to-end test
 docs/          Specs, plans, decisions and live docs
 ```
 
@@ -309,30 +307,30 @@ docs/          Specs, plans, decisions and live docs
 ### Local development
 
 - One command starts the Firebase emulators (Functions, Data Connect with local Postgres, Hosting) and the Vite dev server with hot reload.
-- Vite proxies `/api` to the Functions emulator, the same way the Hosting rewrite (D-019) does in production.
+- Vite proxies `/api` to the Functions emulator, the same way the Hosting rewrite does in production.
 - Local development never touches production.
 
-### Environments (D-032)
+### Environments
 
 - **Local:** the Firebase emulators.
-- **Production:** the existing Firebase project. There is no staging environment; the production smoke test covers the deployed site.
+- **Production:** the existing Firebase project. There is no staging environment.
 
 ### Deploys
 
-- CI deploys on pushes to `main` after every check passes (D-030).
-- Data Connect schema changes are deployed by CI in strict mode, which fails the deploy if a change would destroy data (e.g. dropping a column).
+- Deploys are run manually with `npm run deploy` (D-049).
+- Data Connect schema changes are deployed in strict mode, which fails the deploy if a change would destroy data (e.g. dropping a column).
 - **Region:** `us-central1` for both the Cloud Function and the Cloud SQL database, so API calls to the database stay in one region.
 
 ### Config and secrets
 
 - **Local:** `.env` files are git-ignored. A committed `.env.example` lists every variable with no real values.
 - **Production:** secrets live in Google Secret Manager, accessed with Firebase's `defineSecret`.
-- **CI:** the Firebase service account and any other credentials are GitHub secrets.
+- **CI:** needs no Firebase credentials, since it doesn't deploy.
 
 ### Tooling
 
 - **Node 22 LTS,** pinned with `.nvmrc` and `engines` in `package.json`, so local, CI and production all match.
-- **Code quality (D-033):** ESLint (typescript-eslint and React Hooks rules) and Prettier, both run in CI.
+- **Code quality:** ESLint (typescript-eslint and React Hooks rules) and Prettier, both run in CI.
 
 ## Stack
 
@@ -343,7 +341,7 @@ docs/          Specs, plans, decisions and live docs
 | Database | Firebase Data Connect (Postgres on Cloud SQL) | D-007   |
 | Hosting  | Firebase Hosting                         | D-002        |
 | Frontend | React + Vite single-page app, Mantine UI | D-005, D-006 |
-| Language | TypeScript (frontend and API)            | D-004        |
+| Language | TypeScript (frontend and API)            |              |
 | Auth     | None in the first version; see `authentication.md` | D-034 |
 
 ## Architecture
@@ -352,7 +350,7 @@ docs/          Specs, plans, decisions and live docs
 Browser (React SPA served by Firebase Hosting)
         │  HTTP/JSON to /api/v1/...
         ▼
-Firebase Hosting rewrite: /api/** → function (D-019)
+Firebase Hosting rewrite: /api/** → function
         │
         ▼
 REST API (Express on Cloud Functions, us-central1)
@@ -373,7 +371,7 @@ Database (Data Connect / Postgres on Cloud SQL, us-central1)
 
 | Column       | Type          | Required | Notes |
 | ------------ | ------------- | -------- | ----- |
-| `id`         | UUID          | Yes      | Primary key, generated randomly (D-012). |
+| `id`         | UUID          | Yes      | Primary key, generated randomly. |
 | `firstName`  | String        | Yes      |  |
 | `middleName` | String        | No       |  |
 | `lastName`   | String        | Yes      |  |
@@ -384,9 +382,9 @@ Database (Data Connect / Postgres on Cloud SQL, us-central1)
 | `city`       | String        | Yes      |  |
 | `state`      | String        | Yes      | 2-letter code: US state, DC or territory |
 | `zip`        | String        | Yes      | Exactly 5 digits. Stored as text so leading zeros are kept. |
-| `createdAt`  | Timestamp     | Yes      | Set when the row is created (D-012). |
-| `updatedAt`  | Timestamp     | Yes      | Set on every update (D-012). |
-| `deletedAt`  | Timestamp     | No       | Soft delete: if set, the patient is treated as deleted and hidden (D-012). |
+| `createdAt`  | Timestamp     | Yes      | Set when the row is created. |
+| `updatedAt`  | Timestamp     | Yes      | Set on every update. |
+| `deletedAt`  | Timestamp     | No       | Soft delete: if set, the patient is treated as deleted and hidden. |
 | `version`    | Int           | Yes      | Starts at 1 and goes up by 1 on every update. Used for optimistic locking (D-040). |
 | `dedupeKey`  | String        | No       | **Unique.** Normalized first name + last name + date of birth + address (lowercased, trimmed), set by the API while the patient is active and cleared on soft delete. Postgres rejects exact duplicates even when two saves race (D-039). |
 
@@ -426,10 +424,10 @@ Patient 1 ──── * PatientStatusHistory
 
 ### Infrastructure
 
-- **Routing (D-019):** Firebase Hosting rewrites `/api/**` to the Cloud Function, so the frontend and API share one domain and no CORS setup is needed.
-- **Framework (D-020):** Express, running inside a single Cloud Function.
+- **Routing:** Firebase Hosting rewrites `/api/**` to the Cloud Function, so the frontend and API share one domain and no CORS setup is needed.
+- **Framework:** Express, running inside a single Cloud Function.
 - **Validation (D-021):** Zod schemas in a shared folder used by both the API and the frontend form. The same schemas generate the TypeScript types.
-- **Rate limiting (D-022):** basic per-IP request limits as Express middleware.
+- **Rate limiting:** basic per-IP request limits as Express middleware.
 
 ### Endpoints
 
@@ -455,7 +453,7 @@ Responses: `GET /patients/:id`, `POST` (`201`, with a `Location` header) and `PA
 
 | Param        | Values | Default |
 | ------------ | ------ | ------- |
-| `search`     | Text, max 100 characters (D-037). Trimmed; empty or whitespace-only means no search. Any character except control characters is allowed, as literal text. | none |
+| `search`     | Text, max 100 characters. Trimmed; empty or whitespace-only means no search. Any character except control characters is allowed, as literal text. | none |
 | `searchMode` | `name` or `address` | `name` |
 | `status`     | `INQUIRY`, `ONBOARDING`, `ACTIVE`, `CHURNED` | all |
 | `sort`       | An allowlisted column | none (newest first) |
@@ -495,10 +493,10 @@ Every error uses one shape:
 
 | Concern | Choice | Decision |
 | ------- | ------ | -------- |
-| Data fetching and caching | TanStack Query | D-023 |
-| Patient table | mantine-react-table (built on TanStack Table) | D-024 |
-| Table state | Stored in the URL query string | D-025 |
-| Forms | `@mantine/form` with the shared Zod schemas (`mantine-form-zod-resolver`) | D-026 |
+| Data fetching and caching | TanStack Query | |
+| Patient table | mantine-react-table (built on TanStack Table) | |
+| Table state | Stored in the URL query string | |
+| Forms | `@mantine/form` with the shared Zod schemas (`mantine-form-zod-resolver`) | |
 | Date input | `@mantine/dates` `DateInput` | |
 | Status donut | `@mantine/charts` `DonutChart` | |
 | Toasts | `@mantine/notifications` | |
@@ -540,7 +538,7 @@ Above the table, left to right: search box with the Names/Address toggle, status
 
 ### Display
 
-- **Dates (D-027):** every date, including date of birth and date added, is shown as `DD-MMM-YYYY` (e.g. `14-Mar-1988`).
+- **Dates:** every date, including date of birth and date added, is shown as `DD-MMM-YYYY` (e.g. `14-Mar-1988`).
 - **Status:** a colored badge, one color per status. The donut uses the same colors. The actual colors are decided with theming (`plans/UI-theming.md`).
 
 ### Loading, empty and error states

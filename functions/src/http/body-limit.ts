@@ -1,5 +1,5 @@
 /**
- * Request body cap (D-037). Cloud Functions (and its emulator) parse the body
+ * Request body cap. Cloud Functions (and its emulator) parse the body
  * before Express sees it, with their own 32 MB limit, and keep the bytes in
  * `req.rawBody`; `express.json`'s limit then never runs. This check measures
  * the raw body when there is one, otherwise the declared `Content-Length`.

@@ -1,6 +1,6 @@
 /**
  * Create and edit rules on top of the database layer: the duplicate check
- * (D-038, D-039, D-044) and optimistic locking (D-040).
+ * (D-038, D-039) and optimistic locking (D-040).
  */
 import {
   addressKey,

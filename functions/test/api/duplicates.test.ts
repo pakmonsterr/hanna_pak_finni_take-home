@@ -1,4 +1,4 @@
-/** Duplicate patients on create and edit (spec: Duplicate patients, D-038, D-039, D-044). */
+/** Duplicate patients on create and edit (spec: Duplicate patients, D-038, D-039). */
 import type { Patient } from '@fakey/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BASE, body, client, createVia, expectError } from '../support/api';

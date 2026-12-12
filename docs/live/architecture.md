@@ -6,7 +6,7 @@ How the system is built and run. Only what exists in the repo today is described
 
 ## Repo layout
 
-An npm workspaces monorepo (D-031):
+An npm workspaces monorepo:
 
 | Folder       | Package            | Contents today |
 | ------------ | ------------------ | -------------- |
@@ -32,7 +32,7 @@ The single source of truth for validation (D-021). Everything is exported from `
 | `src/responses.ts` | Response types: `Patient`, `PatientListResponse`, `PatientStats`, `StatusHistoryEntry`, `StatusHistoryResponse`. |
 | `test/payloads.ts` | The shared injection payload list, also exported as `@fakey/shared/test/payloads` for the API tests. |
 
-- **No build step (D-042):** `package.json` `exports` point at the TypeScript source (`./src/index.ts` and `./test/payloads.ts`). `web/` and `functions/` depend on `@fakey/shared` through npm workspaces and compile it with their own tooling. Imports inside `shared/` are extensionless, which TypeScript's `Bundler` resolution, Vite and esbuild all support.
+- **No build step:** `package.json` `exports` point at the TypeScript source (`./src/index.ts` and `./test/payloads.ts`). `web/` and `functions/` depend on `@fakey/shared` through npm workspaces and compile it with their own tooling. Imports inside `shared/` are extensionless, which TypeScript's `Bundler` resolution, Vite and esbuild all support.
 - **Zod 4** (4.6.7). The web form will use `zod4Resolver` from `mantine-form-zod-resolver` (Phase 5).
 - **Tests** live in `shared/test/`: boundary tests for every rule, the injection payload suite, and fast-check property tests. `npm test` in `shared/` runs with coverage, and the Vitest config enforces 100% statements, branches, functions and lines on `shared/src`.
 
@@ -51,13 +51,13 @@ Browser ──/api/v1/...──▶ Firebase Hosting (rewrite /api/** → functio
 
 ## REST API (`functions/src/`)
 
-One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-003, D-020). Hosting passes the full path through, so the routes include the `/api/v1` prefix.
+One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-003). Hosting passes the full path through, so the routes include the `/api/v1` prefix.
 
 | File | Contents |
 | ---- | -------- |
 | `index.ts` | `export const api = onRequest({ region: 'us-central1' }, createApp())` (`firebase-functions/v2/https`). |
 | `app.ts` | `createApp(options)`: the app factory Supertest uses. Middleware in order: `trust proxy` (hop count), rate limiter, body-size check, `express.json`, the `/api/v1` router, a 404 handler and the error handler. `x-powered-by` is off. |
-| `config.ts` | Limits (D-037): 300 requests/minute/IP, 10 KB bodies. `TRUST_PROXY_HOPS` (D-047). `API_PREFIX`. |
+| `config.ts` | Limits: 300 requests/minute/IP, 10 KB bodies. `TRUST_PROXY_HOPS`. `API_PREFIX`. |
 | `routes/patients.ts` | The seven endpoints (below). Each validates its path ID, query and body with the shared schemas before touching the database. |
 | `routes/patient-service.ts` | Create and edit rules: the duplicate check and optimistic locking. |
 | `http/validate.ts` | `parse(schema, input)` → `400 VALIDATION_ERROR` via shared `validationError`; `parseId` (dashed UUID, any case, else 400); `NoQuerySchema` for routes that take no query. |
@@ -81,14 +81,14 @@ One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-00
 
 ### Create and edit rules
 
-- **Duplicate check (D-038, D-044):** fetch the non-deleted patients with the same date of birth, then shared's `checkDuplicates`. Exact → `409 DUPLICATE_PATIENT` with `matches` (never overridable); same name and DOB elsewhere → `409 POSSIBLE_DUPLICATE` with `matches`, unless `?confirmDuplicate=true`. If two saves race past the check, the unique `dedupeKey` rejects one, returned as `409 DUPLICATE_PATIENT` (no `matches`).
-- **Edits (D-040, D-048):** read the patient (404 if gone); a `version` that doesn't match → `409 EDIT_CONFLICT` before any write. Merge the sent fields over the stored ones. The duplicate check runs only if the normalized name + DOB or the address changed. Then `UpdatePatient` (or `UpdatePatientWithStatusChange` when the status differs, which writes the history row), whose version-conditional `UPDATE` catches races → `409 EDIT_CONFLICT`. The response is the re-read patient.
+- **Duplicate check (D-038):** fetch the non-deleted patients with the same date of birth, then shared's `checkDuplicates`. Exact → `409 DUPLICATE_PATIENT` with `matches` (never overridable); same name and DOB elsewhere → `409 POSSIBLE_DUPLICATE` with `matches`, unless `?confirmDuplicate=true`. If two saves race past the check, the unique `dedupeKey` rejects one, returned as `409 DUPLICATE_PATIENT` (no `matches`).
+- **Edits (D-040):** read the patient (404 if gone); a `version` that doesn't match → `409 EDIT_CONFLICT` before any write. Merge the sent fields over the stored ones. The duplicate check runs only if the normalized name + DOB or the address changed. Then `UpdatePatient` (or `UpdatePatientWithStatusChange` when the status differs, which writes the history row), whose version-conditional `UPDATE` catches races → `409 EDIT_CONFLICT`. The response is the re-read patient.
 
 ### Rate limiting
 
-`express-rate-limit` 8 with the default in-memory store: 300 requests per minute per client IP, `RateLimit` / `RateLimit-Policy` headers (draft 8), and `429 RATE_LIMITED` in the error shape. The key is `ipKeyGenerator(req.ip)` (IPv6 grouped by /56). `req.ip` comes from `X-Forwarded-For` through `trust proxy` set to a hop count (`TRUST_PROXY_HOPS = 1`), which Phase 3 must verify behind Hosting (D-047). The Functions emulator has no client IP, so local requests share one bucket. Each function instance keeps its own counts, so the limit is per instance.
+`express-rate-limit` 8 with the default in-memory store: 300 requests per minute per client IP, `RateLimit` / `RateLimit-Policy` headers (draft 8), and `429 RATE_LIMITED` in the error shape. The key is `ipKeyGenerator(req.ip)` (IPv6 grouped by /56). `req.ip` comes from `X-Forwarded-For` through `trust proxy` set to a hop count (`TRUST_PROXY_HOPS = 1`), which Phase 3 must verify behind Hosting. The Functions emulator has no client IP, so local requests share one bucket. Each function instance keeps its own counts, so the limit is per instance.
 
-### Build and deploy packaging (D-046)
+### Build and deploy packaging
 
 `npm run build` (root) runs `functions/scripts/build.mjs`: esbuild bundles `src/index.ts` with `@fakey/shared`, zod, express and express-rate-limit into `functions/dist/index.js` (CommonJS, Node 22, with a source map), and writes `functions/dist/package.json` listing only the external `firebase-functions` and `firebase-admin`. `firebase.json` sets `functions.source` to `functions/dist`, `runtime` to `nodejs22`, and a `predeploy` build. `dist/` is git-ignored.
 
@@ -138,4 +138,4 @@ The API reaches Postgres only through Data Connect's predefined operations (`dat
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, build (bundles the function), test and `npm audit --omit=dev --audit-level=high` (D-041). The `functions/` tests start the Data Connect emulator themselves (`firebase emulators:exec`); it downloads its binary on first use and needs no Java. There's no deploy job yet; it's added in Phase 3.
+`.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, build (bundles the function), test and `npm audit --omit=dev --audit-level=high`. The `functions/` tests start the Data Connect emulator themselves (`firebase emulators:exec`); it downloads its binary on first use and needs no Java. There's no deploy job yet; it's added in Phase 3.

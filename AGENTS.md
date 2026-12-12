@@ -23,7 +23,7 @@ When carrying out `docs/plans/initial-implementation-plan.md`, follow its "Execu
 ## Decision log
 
 - Log every project decision in `docs/decisions.md`.
-- Only log significant decisions (architecture, stack, data model, workflow, UX direction). Minor details (e.g. which fields are required) go in the spec, not the log.
+- Only log big decisions an interviewer would ask about: architecture, stack, data model, scope, security and process. Implementation details (tooling config, library internals, query tactics, specific limits) go in the plan's Handoff notes or `docs/live/`, not the log.
 - Keep decision IDs stable. Don't renumber when an entry is removed.
 - Never write a justification yourself. Ask me for my own justification and enter it in the Justification column. Paraphrasing and tightening it to 1–2 sentences is fine, but don't add any reasoning I didn't give.
 - Until I give my justification, leave the decision unlogged or mark it as pending.

@@ -7,7 +7,7 @@ _Last updated: 2026-12-12_
 ## Why it matters
 
 - Patient data is sensitive. In a real deployment, only authorized providers should be able to see or change it.
-- Without auth, anyone with the URL can call the API. The data is fictional, and per-IP rate limiting (D-022) limits abuse, but that's not access control.
+- Without auth, anyone with the URL can call the API. The data is fictional, and per-IP rate limiting limits abuse, but that's not access control.
 - Auth would let status history record *who* made each change, completing the audit trail (D-011).
 
 ## Likely approach (not yet decided)

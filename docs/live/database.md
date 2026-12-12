@@ -21,20 +21,20 @@ The schema is defined in `dataconnect/schema/schema.gql` and the operations in `
 
 | Column       | Type          | Required | Notes |
 | ------------ | ------------- | -------- | ----- |
-| `id`         | UUID          | Yes      | Primary key, generated randomly in the database (`uuidV4()`, D-012). |
+| `id`         | UUID          | Yes      | Primary key, generated randomly in the database (`uuidV4()`). |
 | `firstName`  | String        | Yes      |  |
 | `middleName` | String        | No       |  |
 | `lastName`   | String        | Yes      |  |
-| `dateOfBirth`| Date          | Yes      | Calendar date (Postgres `date`) with no time or time zone. **Indexed**, for the duplicate check (D-044). |
+| `dateOfBirth`| Date          | Yes      | Calendar date (Postgres `date`) with no time or time zone. **Indexed**, for the duplicate check. |
 | `status`     | PatientStatus | Yes      | Current status. See enum below. |
 | `street1`    | String        | Yes      |  |
 | `street2`    | String        | No       | Apt, suite, unit, etc. |
 | `city`       | String        | Yes      |  |
 | `state`      | String        | Yes      | 2-letter code: US state, DC or territory |
 | `zip`        | String        | Yes      | Exactly 5 digits. Stored as text so leading zeros are kept. |
-| `createdAt`  | Timestamp     | Yes      | Set by the database when the row is created (`request.time`, D-012). **Indexed**, for the default order. |
-| `updatedAt`  | Timestamp     | Yes      | Set by the database on create and on every update and soft delete (`request.time`, D-012). |
-| `deletedAt`  | Timestamp     | No       | Soft delete: if set, the patient is treated as deleted and hidden (D-012). |
+| `createdAt`  | Timestamp     | Yes      | Set by the database when the row is created (`request.time`). **Indexed**, for the default order. |
+| `updatedAt`  | Timestamp     | Yes      | Set by the database on create and on every update and soft delete (`request.time`). |
+| `deletedAt`  | Timestamp     | No       | Soft delete: if set, the patient is treated as deleted and hidden. |
 | `version`    | Int           | Yes      | Starts at 1 and goes up by 1 on every update and on soft delete. Used for optimistic locking (D-040). |
 | `dedupeKey`  | String        | No       | **Unique** (constraint `patient_dedupeKey_uidx`). Shared's `dedupeKey()`: first name, last name, date of birth and address, normalized, as a JSON array. Set by the API on every create and edit, cleared on soft delete. Postgres rejects exact duplicates even when two saves race (D-039). |
 
@@ -76,7 +76,7 @@ All operations are `@auth(level: NO_ACCESS)`: no client SDK can call them, only 
 | `CountPatients` | Query | The number of non-deleted patients for the same filters (`_count`). |
 | `PatientStats` | Query | Non-deleted patients grouped by status, with `_count` per group. |
 | `GetPatient` | Query | One non-deleted patient by ID. |
-| `FindPatientsByDateOfBirth` | Query | Non-deleted patients born on a given date: the duplicate check's candidates (D-044). |
+| `FindPatientsByDateOfBirth` | Query | Non-deleted patients born on a given date: the duplicate check's candidates. |
 | `GetStatusHistory` | Query | A patient's history rows, newest first (`changedAt DESC`, then `id`). |
 | `CreatePatient` | Mutation, `@transaction` | Inserts the patient (with `dedupeKey`) and its initial history row together. |
 | `UpdatePatient` | Mutation, `@transaction` | Replaces every editable field and `dedupeKey`, bumps `version` and `updatedAt`, but only where `id` and `version` match and the patient isn't deleted. `@check(expr: "this == 1")` aborts with `EDIT_CONFLICT` when no row matched. |
@@ -88,7 +88,7 @@ How the operations work around what Data Connect supports (verified in the Part 
 - **Filters:** a predefined operation can't take a filter object, so the list operations declare every filter as an optional variable. An **omitted** variable is ignored. A `like` pattern sent as `null` is an error, so the API leaves unused filters out entirely.
 - **Search:** `pattern: { like, ignoreCase: true }` (Postgres `ILIKE`), with the search text matched as a whole against each field and OR-ed across the fields: first, middle and last name in name mode; street 1, street 2, city, state and ZIP in address mode. Data Connect doesn't escape patterns (and `contains` is case-sensitive and treats `%` and `_` as wildcards), so the API escapes `\`, `%` and `_` with a backslash and wraps the text in `%…%`.
 - **Sorting:** `orderBy` can't be a variable, so `ListPatients` has a nullable direction variable per sortable column (`byLastName`, …) and the API sets at most one; null entries are skipped. The default order, `createdAt DESC` then `id DESC`, always follows as the tiebreak. Empty values (`middleName`) sort last ascending and first descending (Postgres default).
-- **Collation (D-045):** text sorts by the database's default collation. The emulator's PGlite sorts byte-wise (uppercase before lowercase, accented letters after `z`). Production Cloud SQL may differ.
+- **Collation:** text sorts by the database's default collation. The emulator's PGlite sorts byte-wise (uppercase before lowercase, accented letters after `z`). Production Cloud SQL may differ.
 - **IDs:** Data Connect returns UUIDs as 32 hex digits without dashes and accepts any standard form. The API formats them as lowercase dashed UUIDs.
 
 ## Rules

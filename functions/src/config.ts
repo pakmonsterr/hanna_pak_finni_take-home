@@ -1,4 +1,4 @@
-/** API limits (D-037, plan "Confirmed values"). */
+/** API limits (plan "Confirmed values"). */
 export const API_LIMITS = {
   /** Requests per IP per window. */
   rateLimit: 300,
@@ -11,7 +11,7 @@ export const API_LIMITS = {
  * Proxy hops in front of the function (Firebase Hosting → Cloud Run), used by
  * Express's `trust proxy` to find the client IP for rate limiting. Google
  * doesn't document the count; Phase 3 verifies it against the deployed API
- * (D-047).
+ *.
  */
 export const TRUST_PROXY_HOPS = 1;
 

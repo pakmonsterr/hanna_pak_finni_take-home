@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-12_
 
-The phased plan for building the first version of Fakey from `docs/plans/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then end-to-end tests and release. Every phase ends with tests that must pass before the next phase starts.
+The phased plan for building the first version of Fakey from `docs/plans/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then an end-to-end test and release. Deploys are manual and CI runs checks only (D-049). Every phase ends with tests that must pass before the next phase starts.
 
 Out of scope: auth (`plans/authentication.md`) and theming (`plans/UI-theming.md`).
 
@@ -19,12 +19,11 @@ The agent updates this table at the end of every phase.
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Not started | |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Not started | |
-| 5 | Patient drawer and end-to-end quality (Parts 5a–5b) | Not started | |
-| 6 | Production release | Not started | |
+| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Not started | |
 
 Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
 
-Phases 2–5 were originally ten separate phases and were merged into four to reduce overhead. Each keeps its original parts, which are the natural places to split a phase across sessions (rule 5).
+Phases 2–5 were originally ten separate phases and were merged to reduce overhead (D-049). Each keeps its original parts, which are the natural places to split a phase across sessions (rule 5).
 
 ---
 
@@ -103,18 +102,17 @@ Steps marked **🧑 HUMAN CHECK** are validation: the human looks at something, 
 | ----- | ---- | ---- |
 | 0 | Action | Log in to the Firebase CLI. Confirm the Firebase project ID. Install Java if the emulators require it. |
 | 0 | Action | Approve pushing to GitHub. |
-| 3 (Part 3b) | Action | Provision Data Connect / Cloud SQL in production (possibly a one-time local deploy). |
-| 3 (Part 3b) | Action | Create the CI service account and add it to GitHub secrets. |
+| 3 (Part 3b) | Action | Run the first production deploy (it may ask to create Data Connect / Cloud SQL). |
 | 3 (Part 3b) | Check | Open the production API URL in a browser. |
 | 3 (Part 3b) | Action | Approve seeding production. |
-| 4–5 (Parts 4a–5a) | Check | Open the local app in a browser and run through each part's checklist. |
-| 5 (Part 5b) | Check | Confirm CI is green on GitHub. |
-| 6 | Check | Final acceptance test of the live site. |
-| 6 | Action | Approve moving the spec to `docs/implemented/`. |
+| 5 (Part 5a) | Check | Run through the whole-frontend checklist locally in a browser. |
+| 5 (Part 5b) | Action | Run the production deploy. |
+| 5 (Part 5b) | Check | Final acceptance test of the live site. |
+| 5 (Part 5b) | Action | Approve moving the spec to `docs/implemented/`. |
 
 ---
 
-## Confirmed values (D-037)
+## Confirmed values
 
 Numbers the spec left open, confirmed by the human.
 
@@ -305,7 +303,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 ## Phase 3: Seed data and backend deploy
 
-**Goal:** the seed script, then the backend deployed to production through CI and seeded (D-036). Built in parts, in order; each part's exit criteria must pass before the next part starts.
+**Goal:** the seed script, then the backend deployed to production (by a manual `firebase deploy`) and seeded. Built in parts, in order; each part's exit criteria must pass before the next part starts.
 
 ### Part 3a: Seed script
 
@@ -325,57 +323,42 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
    - `DELETE` about 20 patients.
    - Throttled under the rate limit, with progress output and retries on `429`.
 3. A double-seed guard: check `GET /patients/stats` and stop if any patients exist.
-4. A `--small` mode (about 50 patients that still cover the key edge cases) for end-to-end tests.
-5. A `--dry-run` mode that generates and validates the data but sends nothing.
+4. A `--small` mode (about 50 patients that still cover the key edge cases) for the end-to-end test.
 
 **Tests / exit criteria:**
-- Unit tests show the generated data meets **every** coverage requirement:
-  - Name length extremes, with and without a middle name, every special character type.
-  - With and without Street 2, every state code, leading-zero ZIPs, date-of-birth boundaries.
-  - At least one namesake pair (sent with `?confirmDuplicate=true`) and one twin pair.
-  - No two generated patients are exact duplicates (same key and address).
-  - The status skew, within tolerance.
+- **One summary coverage check** (not a test per rule): a single test generates the data set and asserts that every row of the spec's coverage table is met, including the namesake and twin pairs and no exact duplicates.
 - The generator is deterministic: the same seed gives the same output, apart from the "today" date boundary.
-- Running a full seed against the emulator finishes, and `GET /patients/stats` shows the expected non-deleted total and status counts.
-- Running the seed a second time is refused by the guard.
+- Running a full seed against the emulator finishes, `GET /patients/stats` shows the expected counts, and a second run is refused by the guard.
 
-### Part 3b: Backend deploy and CI/CD
+### Part 3b: Backend deploy
 
-**Goal (D-036):** the backend running in production, reached through the Hosting rewrite, deployed by CI, and seeded. Deploying the backend before building the frontend surfaces production-only problems (provisioning, permissions, routing) early, while the system is still small.
+**Goal:** the backend running in production, reached through the Hosting rewrite, and seeded. Deploys are run manually with `firebase deploy`; CI only runs checks (D-049).
 
-**Read first:** spec sections *Deploys*, *Config and secrets*, *CI and deploys*, *API → Infrastructure*.
+**Read first:** spec sections *Deploys*, *Config and secrets*, *API → Infrastructure*.
 
 **Verify first:**
 - The Hosting `rewrites` syntax for 2nd-gen functions (function ID and region).
-- How `firebase deploy` provisions the Data Connect service and Cloud SQL instance (and whether there's a free trial or tier choice), and whether that first deploy needs interactive confirmation.
+- How `firebase deploy` provisions the Data Connect service and Cloud SQL instance (and whether there's a free trial or tier choice), and what it asks interactively.
 - Strict-mode schema migration for Data Connect deploys.
-- **The exact IAM roles** a CI service account needs to deploy Hosting, Functions and Data Connect.
-- How to authenticate the Firebase CLI in GitHub Actions with a service account.
 
 **Tasks:**
 1. `firebase.json`: Hosting serves a placeholder `index.html`, with a rewrite from `/api/**` to the function in `us-central1`. Functions and Data Connect deploy config.
 2. Production config: any secrets through `defineSecret` / Secret Manager, documented in `.env.example` and the README.
-3. **🧑 HUMAN ACTION: provision production.** The agent gives the exact steps for creating the Data Connect service and Cloud SQL instance in `us-central1` (console or CLI). If the first deploy needs interactive confirmation, the human runs that one deploy locally; this is the only manual deploy (a one-time bootstrap approved in D-036).
-4. **🧑 HUMAN ACTION: CI credentials.** The agent gives the exact roles and steps. The human:
-   - Creates the service account and key (or sets up keyless auth, if the docs recommend it).
-   - Adds it as a GitHub Actions secret.
-   - Confirms the secret's name to the agent.
-5. Add a `deploy` job to `ci.yml`: on pushes to `main`, after every check passes, deploy Data Connect (strict mode), Functions and Hosting.
-6. Push and watch the first CI deploy.
-7. **🧑 HUMAN CHECK:** open `https://<project-id>.web.app/api/v1/patients/stats` in a browser and confirm it returns JSON (all counts 0).
-8. **🧑 HUMAN ACTION:** approve seeding production. Then the agent runs the seed script against the production URL.
+3. An `npm run deploy` script that builds and runs `firebase deploy` (Data Connect in strict mode, Functions, Hosting), documented in the README.
+4. **🧑 HUMAN ACTION: first deploy.** The agent gives the exact command and what to expect, including any prompts for creating the Data Connect service and Cloud SQL instance in `us-central1`. The human runs it and reports the result.
+5. **🧑 HUMAN CHECK:** open `https://<project-id>.web.app/api/v1/patients/stats` in a browser and confirm it returns JSON (all counts 0).
+6. **🧑 HUMAN ACTION:** approve seeding production. Then the agent runs the seed script against the production URL.
 
 **Tests / exit criteria:**
-- The CI deploy job succeeds.
 - Production `GET /api/v1/patients/stats` returns the expected seeded counts, and `GET /api/v1/patients` returns a page of patients.
 - A request with an invalid query parameter in production returns the `400` error shape (routing and validation both work).
-- `docs/live/architecture.md` documents the deployed setup (URLs, region, CI deploy flow).
+- `docs/live/architecture.md` documents the deployed setup (URLs, region, manual deploy flow).
 
 ---
 
 ## Phase 4: Frontend: shell, overview and table
 
-**Goal:** the React app shell, the overview section and the full patient table, against the local API. Built in parts, in order; each part's exit criteria must pass before the next part starts.
+**Goal:** the React app shell, the overview section and the full patient table, against the local API. Built in parts, in order; each part's exit criteria must pass before the next part starts. There's no human browser check in this phase (D-049): the agent checks each part itself in its own browser, and the human checks the whole frontend at the end of Part 5a.
 
 ### Part 4a: Frontend foundation
 
@@ -395,17 +378,12 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 3. A typed API client using the shared types. It parses the error shape into a typed error.
 4. A URL state hook: reads and writes search, searchMode, status, sort, order, page and pageSize, validated with the shared `ListQuerySchema` so bad URLs fall back to defaults.
 5. Page layout: the "Fakey" title, the overview placeholder and the table placeholder.
-6. Date formatting helper for `DD-MMM-YYYY` (D-027). Calendar dates are never shifted by time zone.
+6. Date formatting helper for `DD-MMM-YYYY`. Calendar dates are never shifted by time zone.
 7. A single `npm run dev` script that starts the emulators and the Vite dev server together.
 
-**🧑 HUMAN CHECK:** run `npm run dev`, open `http://localhost:5173`, and confirm:
-- The "Fakey" title shows.
-- The layout placeholders appear in order.
-- No errors appear in the browser console.
-
 **Tests / exit criteria:**
-- Component and unit tests: the API client (success and error shape), URL state round-trips and the invalid-URL fallback, and the date formatter (including dates near midnight and around time zone changes).
-- `docs/live/site-behavior.md` describes the page structure as built.
+- Tests for the API client (success and error shape), URL state round-trips and the invalid-URL fallback, and the date formatter.
+- The agent opens the app in its browser and confirms the title and layout render with no console errors.
 
 ### Part 4b: Overview section
 
@@ -421,14 +399,8 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 3. Clicking a slice sets `status` in the URL and resets `page` to 1.
 4. Skeletons while loading, and an error toast with Retry if the request fails.
 
-**🧑 HUMAN CHECK:** with the emulator seeded, open the app and confirm:
-- The count matches the seeded total.
-- The donut shows four statuses in roughly the seeded proportions.
-- Clicking a slice changes the URL's `status`.
-
 **Tests / exit criteria:**
-- Component tests: the count renders, the donut gets the right data, clicking a slice updates the URL, skeletons show while loading, and an error shows a toast.
-- `docs/live/site-behavior.md` is updated.
+- Component tests: the count renders, the donut gets the right data, and clicking a slice updates the URL.
 
 ### Part 4c: Patient table
 
@@ -452,31 +424,22 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 6. Empty states: "No patients yet" with **Add patient**, and "No patients match" with **Clear filters**.
 7. Clicking a row opens the drawer. Stub it until Part 5a.
 
-**🧑 HUMAN CHECK:** open the app and confirm:
-- All 10 columns show, in order.
-- Searching "mit" in Names mode finds names containing "mit".
-- Address mode finds patients by city or ZIP.
-- The status filter works, and the donut click from Part 4b filters the table.
-- Every column cycles ascending, descending, default.
-- Page sizes 25, 50 and 100 work.
-- Refreshing the page keeps all filters, and the back button works.
-- Both empty states appear when expected.
-
 **Tests / exit criteria:**
-- Component tests: tri-state sort cycling, URL read and write, debounced search, the search-mode toggle, the status filter, page size changes, both empty states, and the loading overlay keeping rows on screen.
-- `docs/live/site-behavior.md` is updated.
+- Key component tests: tri-state sort cycling, URL read and write, the search-mode toggle and both empty states.
+- The agent checks the table in its browser against a seeded emulator: search in both modes, the status filter and donut click, sorting, page sizes, and refresh keeping the filters.
+- `docs/live/site-behavior.md` describes the page, overview and table as built.
 
 ---
 
-## Phase 5: Patient drawer and end-to-end quality
+## Phase 5: Patient drawer, end-to-end test and release
 
-**Goal:** the side drawer (view, history, create, edit, delete), then end-to-end, accessibility and coverage gates in CI. Built in parts, in order; each part's exit criteria must pass before the next part starts.
+**Goal:** the side drawer, one local end-to-end test with an accessibility scan, then the frontend deployed and accepted in production. Built in parts, in order.
 
 ### Part 5a: Patient drawer
 
 **Goal:** view, history, create, edit and delete, in the side drawer.
 
-**Read first:** spec sections *Patient operations*, *Viewing and editing a patient*, *Side drawer*, *Forms*, *Validation rules*, *Loading, empty and error states*.
+**Read first:** spec sections *Patient operations*, *Viewing and editing a patient*, *Side drawer*, *Forms*, *Validation rules*, *Duplicate patients*, *Concurrent edits*, *Loading, empty and error states*.
 
 **Verify first:**
 - The `@mantine/form` API, plus `mantine-form-zod-resolver` working with the pinned Zod version (from the Phase 1 handoff note).
@@ -491,75 +454,51 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
    - The date of birth `DateInput` limited to 01-Jan-1900 through today, accepting typed `DD-MMM-YYYY`.
    - A searchable state dropdown that jumps to the match as you type.
    - A status dropdown.
-   - Edits send only the changed fields (`PATCH`).
+   - Edits send only the changed fields (`PATCH`), plus the `version` they started from.
 3. API `fields` errors are shown on the matching inputs.
 4. Closing with unsaved changes asks "Discard unsaved changes?".
 5. Delete: a confirm dialog ("Delete Jane Smith?"), then a soft delete, a toast, the drawer closes, and the list and stats refresh.
 6. After create or edit: a success toast, and the list, stats and history refresh.
 7. Duplicate handling: on `POSSIBLE_DUPLICATE`, show the matches with **Save anyway** (resends with `?confirmDuplicate=true`) and **Cancel**. On `DUPLICATE_PATIENT`, show that the patient already exists and don't save.
-8. Edits send the `version` they started from. On `EDIT_CONFLICT`, show "This patient was changed by someone else" with **Reload**.
+8. On `EDIT_CONFLICT`, show "This patient was changed by someone else" with **Reload**.
 9. Save is disabled, with a loading indicator, while a save is in progress.
 
-**🧑 HUMAN CHECK:** open the app and confirm:
+**🧑 HUMAN CHECK: the whole frontend,** locally (`npm run dev`, then open `http://localhost:5173` with the emulator seeded):
+- The title, Patient Count and donut show, and clicking a donut slice filters the table.
+- All 10 columns show in order. Search "mit" (Names) and a city or ZIP (Address) both work, as do the status filter, every column's three-click sort, and page sizes 25/50/100.
+- Refreshing keeps the filters, and the back button works.
 - Adding a patient works, invalid input shows inline errors, and typing a date like `14-Mar-1988` works.
-- Opening a row shows its details and history.
-- Editing a status adds a history row.
-- Closing with unsaved edits asks to discard.
-- Deleting asks to confirm, removes the patient from the table, and lowers the count and donut.
-- Re-entering an existing patient with the same name, DOB and address is refused; with a different address it warns and **Save anyway** works.
+- Opening a row shows details and history, and editing the status adds a history row.
+- Closing with unsaved edits asks to discard. Deleting asks to confirm and lowers the count.
+- Re-entering an existing patient (same name, DOB and address) is refused; with a different address it warns and **Save anyway** works.
 
 **Tests / exit criteria:**
-- Component tests: inline form errors (client and API), state dropdown typing, date input bounds and typed parsing, the discard dialog, the delete confirm and toast, history rendering, only changed fields being sent (plus `version`), both duplicate responses, the edit-conflict message, and Save being disabled while saving.
-- `docs/live/site-behavior.md` is updated.
+- Key component tests: inline form errors (client and API), both duplicate responses, the edit-conflict message, the discard dialog, and the delete confirm.
+- `docs/live/site-behavior.md` covers the drawer.
 
-### Part 5b: End-to-end, accessibility and coverage
+### Part 5b: End-to-end test, deploy and release
 
-**Goal:** prove the whole system works together in a real browser, enforce every quality gate in CI, and add the production smoke test.
+**Goal:** one local end-to-end test proving the whole system works together, then the finished first version live in production.
 
-**Read first:** spec sections *Testing* (all of it), *CI and deploys*.
+**Read first:** spec section *Testing*, and this plan's Handoff notes.
 
 **Verify first:**
 - Playwright setup with a `webServer` that starts the emulators and the app.
 - The `@axe-core/playwright` API.
-- How to run the Firebase emulators in GitHub Actions (including Java, if required).
 
 **Tasks:**
-1. Playwright end-to-end suite against the emulators, with a fresh `--small` seed per run, covering every flow in the spec's Test layer 4.
-2. axe scans of the main page, the open drawer, the form with errors and the dialogs. Fix any violations found.
-3. Production smoke test (`e2e/smoke/`): **strictly read-only,** checking that the page loads, the count and donut show, rows appear, and search and filter return results.
-4. Enforce the frontend coverage threshold of 70%. Confirm the `shared/` threshold (100%) and the API threshold (90%) are enforced.
-5. CI:
-   - The end-to-end and axe suite runs on every push and pull request.
-   - Coverage gates must pass.
-   - The deploy job builds the web app and runs the production smoke test after deploying.
-
-**🧑 HUMAN CHECK:** confirm the CI run on GitHub is green, including end-to-end, coverage and the deploy with its smoke test.
-
-**Tests / exit criteria:**
-- Every test layer passes in CI.
-- The coverage thresholds are enforced.
-- The smoke test passes against production.
-
----
-
-## Phase 6: Production release
-
-**Goal:** the finished first version live in production, with docs that match it.
-
-**Read first:** this whole plan's tracker and Handoff notes, plus `docs/live/`.
-
-**Tasks:**
-1. Push the final state to `main`, and confirm the CI deploy and smoke test pass.
-2. **🧑 HUMAN CHECK: acceptance test** on `https://<project-id>.web.app`. Run through the Part 4b, 4c and 5a checklists against production, and check that refreshing the page and opening a shared link both restore the same view.
-3. Final docs pass:
-   - The README covers setup, local development, testing, seeding and deploys.
-   - Every decision made during implementation is logged with the human's justification.
-4. **🧑 HUMAN ACTION:** approve moving `initial-site-spec.md` and this plan to `docs/implemented/`. Then the agent moves them.
+1. **One local Playwright happy-path test** against the emulators with a `--small` seed: add a patient, find them by search, edit their status, and delete them. It includes **one axe accessibility scan** of the main page with the drawer open; fix any violations found. It runs with `npm run test:e2e`, locally only (not in CI).
+2. Confirm the `shared/` (100%) and API (90%) coverage thresholds are still enforced. There is no frontend coverage gate (D-049).
+3. The deploy script also builds and deploys the web app to Hosting.
+4. **🧑 HUMAN ACTION: deploy.** The human runs `npm run deploy` and reports the result.
+5. **🧑 HUMAN CHECK: acceptance test** on `https://<project-id>.web.app`: rerun the Part 5a checklist against production, and check that opening a shared link restores the same view.
+6. Final docs pass: the README covers setup, local development, testing, seeding and deploys, and every big decision made during implementation is logged with the human's justification.
+7. **🧑 HUMAN ACTION:** approve moving `initial-site-spec.md` and this plan to `docs/implemented/`. Then the agent moves them.
 
 **Exit criteria:**
+- The end-to-end test and axe scan pass locally, and CI is green.
 - The acceptance test passes.
-- Every phase in the tracker is marked `Done`.
-- The specs are archived in `docs/implemented/`.
+- Every phase in the tracker is marked `Done`, and the specs are archived in `docs/implemented/`.
 
 ---
 
@@ -576,7 +515,7 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Java:** not needed. Of the emulators, only Realtime Database, Firestore and part of Storage use Java. The Data Connect emulator runs a built-in PGlite (PostgreSQL 17) and needs Node 18+. Java 11 is installed on the human's machine anyway; the suite's minimum is JDK 11. Part 5b doesn't need `setup-java` in CI for Functions, Hosting or Data Connect.
 - **Data Connect is now branded "SQL Connect"** in Firebase's docs; the old URLs still work.
 - **Firebase project:** ID `finni-take-home`, number 720009693703, set in `.firebaserc` (`projects.default`). The human's CLI is logged in.
-- **npm audit:** firebase-tools 15.39.0 depends on `tar` 7.x, which has high-severity advisories that can't be fixed (fixed only in tar 8.0.2+). CI audits production dependencies only (`--omit=dev`), per D-041. Re-check when firebase-tools updates.
+- **npm audit:** firebase-tools 15.39.0 depends on `tar` 7.x, which has high-severity advisories that can't be fixed (fixed only in tar 8.0.2+). CI audits production dependencies only (`--omit=dev`). Re-check when firebase-tools updates.
 - **TypeScript config:** module `ESNext` with `moduleResolution: Bundler`, because the API will be bundled (Part 2b) and the web app built by Vite. Each workspace sets `types` explicitly, since TypeScript 6 defaults it to `[]`.
 - **ESLint** uses typed linting (`projectService`): every linted `.ts` file must be in a workspace `tsconfig.json` `include`. Root `*.js` config files use the default project.
 - **Local npm 11 (Node 24)** has an install-scripts allowlist and skips `re2` and `protobufjs` install scripts (both pulled in by firebase-tools). That's harmless so far. Under Node 22 (npm 10) they run normally.
@@ -587,7 +526,7 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Versions (exact pins):** Zod 4.6.7 (a dependency of `shared/`), fast-check 4.11.0 and `@vitest/coverage-v8` 5.1.2 (dev dependencies of `shared/`).
 - **Zod and the form resolver (for Part 5a):** `mantine-form-zod-resolver` 1.3.0 (the latest) has the peer dependency `zod >=3.25.0` and exports two resolvers: `zodResolver` for Zod 3 and **`zod4Resolver` for Zod 4**. Use `zod4Resolver`. It calls `parse` from `zod/v4/core` synchronously, so the schemas must stay free of async refinements. Check `@mantine/form`'s own peer range when installing it (9.9.1 needs React `^19.2.0`).
 - **Zod 4 API notes:** `z.strictObject`, `.overwrite()` for in-place normalization, `.superRefine`, `z.iso.date()` (rejects impossible dates such as `2023-02-29`), `z.flattenError` and `z.treeifyError`. Don't use `z.coerce.number()` on query parameters: it turns `''` into `0` and `['2']` into `2`. `ListQuerySchema` parses numbers from strings with a regex instead.
-- **Importing `shared/`:** `web/` and `functions/` depend on `"@fakey/shared": "0.0.0"`. The package has no build step (D-042); its `exports` map `.` to `./src/index.ts` and `./test/payloads` to `./test/payloads.ts`. The Part 2b bundler (esbuild) must bundle `@fakey/shared` and `zod` into the function, not mark them external.
+- **Importing `shared/`:** `web/` and `functions/` depend on `"@fakey/shared": "0.0.0"`. The package has no build step; its `exports` map `.` to `./src/index.ts` and `./test/payloads` to `./test/payloads.ts`. The Part 2b bundler (esbuild) must bundle `@fakey/shared` and `zod` into the function, not mark them external.
 - **"Today":** the API's default schemas (`PatientCreateSchema`, `PatientUpdateSchema`) use `todayInLatestZone` (UTC+14). The web form must build its own with `createPatientSchemas(todayInLocalZone)`.
 - **Schema outputs:** `middleName` and `street2` come out as `null` when empty. In an update, a field left out stays out of the result (so the API leaves it unchanged), while `null` or `''` clears it. Update results always include `version`.
 - **Errors:** use `validationError(zodError, 'Invalid patient data')` for 400s. Unknown keys appear in `fields` as "Unknown field"; whole-body problems (not an object, nothing to update) become the top-level `message`. `fields` is built with a `Map`, because writing `constructor` or `__proto__` onto a plain object misbehaves; Part 2b should keep any similar code on `Map` or `Object.hasOwn`.
@@ -613,8 +552,8 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
   - `version_update: { inc: 1 }` and `updatedAt_expr: "request.time"` work inside `_updateMany` data.
   - IDs come back as **32 hex digits without dashes**; dashed and uppercase input are accepted. Invalid UUIDs and dates (`2023-02-29`) are rejected by Data Connect with a `query-error`.
   - Timestamps come back with microseconds (`…47.477841Z`).
-  - The emulator (PGlite) uses **C collation**: `Zed` sorts before `adam`. Accepted as is (D-045, pending justification).
-- **Human decisions this part** (via multiple-choice questions): duplicate candidates are fetched by date of birth and filtered with `checkDuplicates` (D-044, pending justification); default collation for sorting (D-045, pending justification); search text matches as a whole against each field (spec updated).
+  - The emulator (PGlite) uses **C collation**: `Zed` sorts before `adam`. Accepted as is (pending justification).
+- **Human decisions this part** (via multiple-choice questions): duplicate candidates are fetched by date of birth and filtered with `checkDuplicates` (pending justification); default collation for sorting (pending justification); search text matches as a whole against each field (spec updated).
 - **Production unknowns for Phase 3:** the error messages above were seen on the emulator only. `functions/src/db/errors.ts` matches them loosely (`/unique constraint/` + `/dedupe_?key/`, prefix `EDIT_CONFLICT`); re-check against Cloud SQL after the first deploy. Also check production's collation.
 - **Tests:** `npm test -w functions` = `firebase emulators:exec --only dataconnect --project demo-fakey "vitest run"`; `test:unit` runs Vitest alone. Test files run one at a time (`fileParallelism: false`) because they share one database and reset it before each test.
 - **Part 2b starting point:** the database layer `functions/src/db/` is ready for the API: `getPatient` returns `null` for missing or deleted patients; `updatePatient(id, version, fromStatus, fullFields)` takes the **merged full record** (the API reads the patient, applies the PATCH, runs the duplicate check, then writes); it throws `EditConflictError` / `DuplicateKeyError`.
@@ -623,10 +562,10 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 
 - **Versions (exact pins), `functions/`:** `firebase-functions` 7.4.0 (peer `firebase-admin` `^14`, depends on Express 5 types), `express` 5.3.0, `express-rate-limit` 8.7.6, `zod` 4.6.7 (same as `shared/`). Dev: `esbuild` 0.28.2, `supertest` 7.3.2, `@types/express` 5.0.6, `@types/supertest` 7.2.1, `@vitest/coverage-v8` 5.1.2, `fast-check` 4.11.0.
 - **Function:** `onRequest({ region: 'us-central1' }, app)` from `firebase-functions/v2/https`, exported as `api`. Hosting passes the full path through (official docs), so routes include `/api/v1`. **Phase 3:** add the Hosting rewrite `{ "source": "/api/**", "function": { "functionId": "api", "region": "us-central1" } }`.
-- **Deploy folder (D-046, pending justification):** `npm run build` writes `functions/dist/index.js` (esbuild, CJS; ~2 MB unminified, mostly zod) and `functions/dist/package.json` (only `firebase-functions` and `firebase-admin`). `firebase.json` `functions.source` is `functions/dist`, with a `predeploy` build. Phase 3: check that Cloud Build installs from that `package.json` without a lockfile, and consider `minify`.
+- **Deploy folder (pending justification):** `npm run build` writes `functions/dist/index.js` (esbuild, CJS; ~2 MB unminified, mostly zod) and `functions/dist/package.json` (only `firebase-functions` and `firebase-admin`). `firebase.json` `functions.source` is `functions/dist`, with a `predeploy` build. Phase 3: check that Cloud Build installs from that `package.json` without a lockfile, and consider `minify`.
 - **Body parsing:** Cloud Functions and its emulator parse bodies **before** Express (JSON, text, urlencoded, raw; 32 MB limit; `req.rawBody` kept). `express.json`'s limit never runs there, so `http/body-limit.ts` measures `rawBody` (verified: an 11 KB body through the Functions emulator → our `413`). **Malformed JSON** is rejected by the platform's own parser with an HTML `400` (the emulator's includes a stack trace). The spec now notes this exception; Phase 3: check what production returns.
-- **Rate limiter:** the Functions emulator gives `req.ip === undefined` (requests reach the worker over a local socket), which crashed express-rate-limit's default key generator (every request was a `500`; Supertest didn't show it). Fixed with `rateLimitKey()`: `ipKeyGenerator(req.ip)`, or one shared `unknown-ip` bucket. Its `keyGeneratorIpFallback` validation (a source-text heuristic) is disabled as a false positive. **Phase 3 (D-047, pending justification):** confirm `TRUST_PROXY_HOPS` behind Hosting with an IP echo (express-rate-limit's troubleshooting guide), and remember the in-memory store is per instance.
-- **Decisions this part** (multiple-choice): malformed `:id` → `400` (spec updated); generated deploy folder (D-046); trust-proxy hop count, verified in Phase 3 (D-047); edit-time duplicate check only when name/DOB/address change (D-048). D-044 to D-048 all await the human's justification.
+- **Rate limiter:** the Functions emulator gives `req.ip === undefined` (requests reach the worker over a local socket), which crashed express-rate-limit's default key generator (every request was a `500`; Supertest didn't show it). Fixed with `rateLimitKey()`: `ipKeyGenerator(req.ip)`, or one shared `unknown-ip` bucket. Its `keyGeneratorIpFallback` validation (a source-text heuristic) is disabled as a false positive. **Phase 3 (pending justification):** confirm `TRUST_PROXY_HOPS` behind Hosting with an IP echo (express-rate-limit's troubleshooting guide), and remember the in-memory store is per instance.
+- **Decisions this part** (multiple-choice): malformed `:id` → `400` (spec updated); generated deploy folder; trust-proxy hop count, verified in Phase 3; edit-time duplicate check only when name/DOB/address change.
 - **Responses:** `POST` → `201` + `Location`; `DELETE` → `204`; history → `{ data }` (`StatusHistoryResponse` added to `shared/src/responses.ts`, types only). `PATCH` with an unchanged status writes no history but still bumps `version`.
 - **Tests:** 195 in `functions/` (Part 2a's 62 plus the API suites), coverage ~98.6% statements / ~95.7% branches against the enforced 90%. Gotchas: Node refuses a request whose URL is over its 16 KB header limit before the app runs (a `431` on Linux/CI, a closed connection on macOS); Express 5's simple query parser keeps `sort[]` as a literal key (still rejected as unknown); a request with both `Content-Length` and `Transfer-Encoding` is refused by Node itself.
 - **Manual check:** `curl` against the Functions emulator (`npm run emulators -w functions`) returned the expected JSON for create, duplicate, list, stats, `413`, `400` and `404`.

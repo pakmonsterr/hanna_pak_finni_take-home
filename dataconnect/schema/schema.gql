@@ -8,7 +8,7 @@ enum PatientStatus {
   CHURNED
 }
 
-"One patient. Rows are soft-deleted by setting deletedAt (D-012)."
+"One patient. Rows are soft-deleted by setting deletedAt."
 type Patient @table {
   id: UUID! @default(expr: "uuidV4()")
   firstName: String!

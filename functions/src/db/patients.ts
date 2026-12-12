@@ -106,7 +106,7 @@ export async function getPatient(id: string): Promise<Patient | null> {
   return row === undefined ? null : toPatient(row);
 }
 
-/** Non-deleted patients born on `dateOfBirth`: the duplicate check's candidates (D-044). */
+/** Non-deleted patients born on `dateOfBirth`: the duplicate check's candidates. */
 export async function findPatientsByDateOfBirth(dateOfBirth: string): Promise<Patient[]> {
   const { patients } = await runQuery<{ patients: PatientRow[] }, { dateOfBirth: string }>(
     'FindPatientsByDateOfBirth',

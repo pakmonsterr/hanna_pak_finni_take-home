@@ -116,7 +116,7 @@ query GetPatient($id: UUID!) @auth(level: NO_ACCESS) {
 }
 
 # Duplicate-check candidates: non-deleted patients born on the same date. The
-# API compares names with the shared normalization (D-038, D-044).
+# API compares names with the shared normalization (D-038).
 query FindPatientsByDateOfBirth($dateOfBirth: Date!) @auth(level: NO_ACCESS) {
   patients(where: { dateOfBirth: { eq: $dateOfBirth }, deletedAt: { isNull: true } }) {
     ...PatientFields

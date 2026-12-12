@@ -1,8 +1,8 @@
 /**
- * Builds the deployable function into `functions/dist/` (D-046):
+ * Builds the deployable function into `functions/dist/`:
  *
  * - `index.js`: the API bundled with esbuild, including `@fakey/shared`, zod
- *   and express. `@fakey/shared` isn't on npm, so it must be bundled (D-042).
+ *   and express. `@fakey/shared` isn't on npm, so it must be bundled.
  * - `package.json`: only the packages left external. `firebase-functions` and
  *   `firebase-admin` stay external because the Firebase CLI reads the
  *   `firebase-functions` version from it, and Cloud Build installs them.

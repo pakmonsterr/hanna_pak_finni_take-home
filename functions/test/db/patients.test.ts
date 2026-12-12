@@ -395,7 +395,7 @@ describe('list: order and pagination', () => {
 
   // Three patients whose values differ in every sortable column, in a
   // different order per column. Text is all the same case: the emulator sorts
-  // byte-wise (C collation), production may not (D-045).
+  // byte-wise (C collation), production may not.
   const SORT_ROWS: Partial<PatientFields>[] = [
     {
       status: 'ACTIVE',
