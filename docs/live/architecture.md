@@ -31,7 +31,7 @@ The single source of truth for validation (D-021). Everything is exported from `
 | `src/responses.ts` | Response types: `Patient`, `PatientListResponse`, `PatientStats`, `StatusHistoryEntry`. |
 | `test/payloads.ts` | The shared injection payload list, also exported as `@fakey/shared/test/payloads` for the API tests. |
 
-- **No build step (D-042, pending):** `package.json` `exports` point at the TypeScript source (`./src/index.ts` and `./test/payloads.ts`). `web/` and `functions/` depend on `@fakey/shared` through npm workspaces and compile it with their own tooling. Imports inside `shared/` are extensionless, which TypeScript's `Bundler` resolution, Vite and esbuild all support.
+- **No build step (D-042):** `package.json` `exports` point at the TypeScript source (`./src/index.ts` and `./test/payloads.ts`). `web/` and `functions/` depend on `@fakey/shared` through npm workspaces and compile it with their own tooling. Imports inside `shared/` are extensionless, which TypeScript's `Bundler` resolution, Vite and esbuild all support.
 - **Zod 4** (4.6.7). The web form will use `zod4Resolver` from `mantine-form-zod-resolver` (Phase 9).
 - **Tests** live in `shared/test/`: boundary tests for every rule, the injection payload suite, and fast-check property tests. `npm test` in `shared/` runs with coverage, and the Vitest config enforces 100% statements, branches, functions and lines on `shared/src`.
 
