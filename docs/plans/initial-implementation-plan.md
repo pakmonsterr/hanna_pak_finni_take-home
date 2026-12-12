@@ -18,7 +18,7 @@ The agent updates this table at the end of every phase.
 | 1 | Shared schemas | Done | fffdc2e |
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Done | 1156f78 |
-| 4 | Frontend: shell, overview and table (Parts 4a–4c) | Done | c76f5a1 |
+| 4 | Frontend: shell, overview and table (Parts 4a–4c) | Done | 8b6a349 |
 | 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Not started | |
 
 Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
