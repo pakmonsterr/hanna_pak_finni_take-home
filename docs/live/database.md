@@ -12,7 +12,8 @@ The schema is defined in `dataconnect/schema/schema.gql` and the operations in `
 | ------- | ----- | ----- |
 | Service ID | `fakey` | `dataconnect/dataconnect.yaml` |
 | Location | `us-central1` | `dataconnect/dataconnect.yaml` |
-| Cloud SQL instance / database | `fakey-fdc` / `fdcdb` | `dataconnect/dataconnect.yaml` (production is provisioned in Phase 3) |
+| Cloud SQL instance / database | `fakey-fdc` / `fdcdb` | `dataconnect/dataconnect.yaml` |
+| Schema validation | `STRICT` | `dataconnect/dataconnect.yaml` |
 | Connector | `api` | `dataconnect/connector/connector.yaml` |
 
 ## Tables

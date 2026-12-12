@@ -41,5 +41,3 @@ jobs:
       # Production dependencies only (D-041): dev-only tools such as firebase-tools never ship.
       - name: Audit
         run: npm audit --omit=dev --audit-level=high
-
-  # The deploy job is added in Phase 5.

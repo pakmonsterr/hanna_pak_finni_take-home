@@ -19,9 +19,11 @@ functions/   Express API on Cloud Functions (workspace)
 shared/      Zod schemas and inferred types (workspace)
 docs/        Specs, plans, decisions and live docs
 dataconnect/ Data Connect schema and operations
+scripts/     Seed script (workspace)
+hosting/     Placeholder page served by Hosting until the web app is built
 ```
 
-`scripts/` and `e2e/` are added in later phases.
+`e2e/` is added in a later phase.
 
 ## Prerequisites
 
@@ -59,13 +61,33 @@ Run from the repo root:
 | `npm run build`                  | Bundles the API into `functions/dist/` (the deploy folder)                                                                                                             |
 | `npm test`                       | Vitest in every workspace. `functions/` runs inside the Data Connect emulator.                                                                                         |
 | `npm run emulators -w functions` | Builds, then starts the Data Connect and Functions emulators (project `demo-fakey`). The API is at `http://127.0.0.1:5001/demo-fakey/us-central1/api/api/v1/patients`. |
+| `npm run seed`                   | Loads 1,000 fictional patients through the API (see below)                                                                                                             |
+| `npm run deploy`                 | Builds, then `firebase deploy` of Data Connect, Functions and Hosting to production                                                                                    |
 
-Local development, seeding and deploys are documented here as later phases add them.
+Local development is documented here as later phases add it.
+
+## Seeding
+
+`npm run seed` generates the same 1,000 fictional patients every time (Faker with a fixed seed, plus hand-written edge cases) and loads them through the API, throttled under the rate limit (about 5 minutes). It refuses to run if the database already has patients.
+
+- Local: start the emulators (`npm run emulators -w functions`), then `npm run seed`.
+- Small (50 patients, for the end-to-end test): `npm run seed -- --small`.
+- Another API: `npm run seed -- --url https://finni-take-home.web.app/api/v1`, or set `SEED_API_URL`.
+
+## Deploys
+
+Deploys are manual (D-049), from a machine where `npx firebase login` has been run:
+
+```bash
+npm run deploy
+```
+
+It builds the API bundle and deploys the Data Connect schema and connector (`schemaValidation: STRICT`, so the CLI asks before running any SQL migration), the `api` function (`us-central1`) and Hosting (`/api/**` rewritten to the function). The site is at https://finni-take-home.web.app.
 
 ## Environment variables
 
-`.env.example` lists every variable with no real values. Copy it to `.env` for local overrides; `.env` files are git-ignored. Production secrets live in Google Secret Manager.
+`.env.example` lists every variable with no real values. Copy it to `.env` for local overrides; `.env` files are git-ignored. Production secrets would live in Google Secret Manager (`defineSecret`); the app has none yet.
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and `npm audit` (production dependencies, high and critical) on every push and pull request. Deploys are added in Phase 3 and only ever run from CI.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and `npm audit` (production dependencies, high and critical) on every push and pull request. CI doesn't deploy; deploys are manual (see above).

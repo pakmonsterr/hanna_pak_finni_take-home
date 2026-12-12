@@ -10,6 +10,19 @@
       "predeploy": ["npm run build -w functions"]
     }
   ],
+  "hosting": {
+    "public": "hosting",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "function": {
+          "functionId": "api",
+          "region": "us-central1"
+        }
+      }
+    ]
+  },
   "emulators": {
     "dataconnect": {
       "port": 9399

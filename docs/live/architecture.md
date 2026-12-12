@@ -14,6 +14,8 @@ An npm workspaces monorepo:
 | `functions/` | `@fakey/functions` | The Express REST API on Cloud Functions, its database layer and tests (see below). |
 | `dataconnect/` | (not a workspace) | The Data Connect schema and operations (see `docs/live/database.md`). |
 | `web/`       | `@fakey/web`       | A test proving it can import `@fakey/shared`. The React app arrives in Phase 4. |
+| `scripts/`   | `@fakey/scripts`   | The seed script (see below). |
+| `hosting/`   | (not a workspace)  | A placeholder `index.html` served by Hosting until the web app is built. |
 
 ## Shared package (`shared/`)
 
@@ -39,7 +41,7 @@ The single source of truth for validation (D-021). Everything is exported from `
 ## Request flow
 
 ```
-Browser ──/api/v1/...──▶ Firebase Hosting (rewrite /api/** → function api, Phase 3)
+Browser ──/api/v1/...──▶ Firebase Hosting (rewrite /api/** → function api)
                                │
                                ▼
                Cloud Function `api` (2nd gen, us-central1)
@@ -126,6 +128,31 @@ The API reaches Postgres only through Data Connect's predefined operations (`dat
 | `api/properties.test.ts` | fast-check: any valid patient is created, fetched and comes back as the schema normalized it. |
 | `api/function.test.ts` | The export is a 2nd-gen HTTPS function in `us-central1`. |
 
+## Seed script (`scripts/seed/`)
+
+`npm run seed` (root) runs `scripts/seed/cli.ts` with `tsx`.
+
+| File | Contents |
+| ---- | -------- |
+| `generate.ts` | `generateSeed({ total, deleted, today? })`: Faker 10 (`en_US`) with the fixed seed `20261212`, plus 13 hand-written edge cases (1- and 25-character names, a 25-character middle name, accents, hyphens, apostrophes, periods, 100-character street 1 and 2, a 50-character city, leading-zero ZIPs, both date-of-birth boundaries, a namesake pair and a twin pair). Random patients cycle through every state code, take dates of birth uniformly from 1900-01-01 to today, and skip accidental namesakes. Final statuses are split exactly 50/20/15/15 (Active/Onboarding/Inquiry/Churned); about a quarter move through `INQUIRY → ONBOARDING → ACTIVE → CHURNED` up to their final status. Random (never edge-case) patients are marked for deletion. Every record is checked with `PatientCreateSchema`. `FULL` is 1,000 patients / 20 deleted; `SMALL` (`--small`) is 50 / 2. |
+| `load.ts` | The loader: the double-seed guard (`GET /patients/stats`, stop if `total > 0`), then every `POST` (the namesake with `?confirmDuplicate=true`), every status `PATCH` (with the `version` from the last response), every `DELETE`, then stats. Throttled to 270 requests/minute, retrying `429`, `5xx` and network errors up to 5 times (honouring `Retry-After`). `expectedStats` computes the counts the stats should show. |
+| `cli.ts` | Flags `--small` and `--url`; the base URL (ending in `/api/v1`) comes from `--url`, else `SEED_API_URL`, else the local Functions emulator. Exits non-zero unless the final stats equal the expected counts. |
+| `generate.test.ts` | One coverage test asserting every row of the spec's coverage table on the full data set, a determinism test, and a `--small` check. |
+
+The full seed is about 1,400 requests and takes about 5–6 minutes. Expected stats for the full seed: 980 patients (Inquiry 145, Onboarding 195, Active 492, Churned 148).
+
+## Production
+
+| Piece | Value |
+| ----- | ----- |
+| Firebase project | `finni-take-home` |
+| Site | https://finni-take-home.web.app (Hosting serves `hosting/`) |
+| API | https://finni-take-home.web.app/api/v1/... (Hosting rewrite `/api/**` → function `api`, `us-central1`) |
+| Function | `api`, 2nd gen, Node 22, `us-central1` |
+| Data Connect | service `fakey`, `us-central1`; Cloud SQL instance `fakey-fdc`, database `fdcdb` |
+
+**Deploys are manual (D-049):** `npm run deploy` builds the function bundle and runs `firebase deploy --only dataconnect,functions,hosting`. The first deploy created the Data Connect service and the Cloud SQL instance itself (no prompts). `dataconnect.yaml` sets `schemaValidation: 'STRICT'`; when the database schema differs, the CLI shows the SQL and asks before running it (destructive changes are labelled). There are no production secrets yet.
+
 ## Tooling
 
 - **Node 22**, pinned in `.nvmrc` and in every `package.json` `engines` field.
@@ -138,4 +165,4 @@ The API reaches Postgres only through Data Connect's predefined operations (`dat
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, build (bundles the function), test and `npm audit --omit=dev --audit-level=high`. The `functions/` tests start the Data Connect emulator themselves (`firebase emulators:exec`); it downloads its binary on first use and needs no Java. There's no deploy job yet; it's added in Phase 3.
+`.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, build (bundles the function), test and `npm audit --omit=dev --audit-level=high`. The `functions/` tests start the Data Connect emulator themselves (`firebase emulators:exec`); it downloads its binary on first use and needs no Java. CI never deploys (D-049).

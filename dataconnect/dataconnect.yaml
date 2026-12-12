@@ -8,4 +8,5 @@ schema:
       database: 'fdcdb'
       cloudSql:
         instanceId: 'fakey-fdc'
+        schemaValidation: 'STRICT'
 connectorDirs: ['./connector']

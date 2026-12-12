@@ -6,7 +6,8 @@
   "workspaces": [
     "shared",
     "functions",
-    "web"
+    "web",
+    "scripts"
   ],
   "engines": {
     "node": "22"
@@ -16,7 +17,9 @@
     "format": "prettier --write .",
     "typecheck": "npm run typecheck --workspaces",
     "build": "npm run build -w functions",
-    "test": "npm run test --workspaces"
+    "test": "npm run test --workspaces",
+    "seed": "npm run seed -w scripts --",
+    "deploy": "npm run build && firebase deploy --only dataconnect,functions,hosting"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
