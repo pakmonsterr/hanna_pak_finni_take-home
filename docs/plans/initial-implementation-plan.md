@@ -16,18 +16,15 @@ The agent updates this table at the end of every phase.
 | ----- | ---- | ------ | ------ |
 | 0 | Foundation and tooling | Done | 97f57c3 |
 | 1 | Shared schemas | Done | fffdc2e |
-| 2 | Database (Data Connect) | Not started | |
-| 3 | REST API | Not started | |
-| 4 | Seed script | Not started | |
-| 5 | Backend deploy and CI/CD | Not started | |
-| 6 | Frontend foundation | Not started | |
-| 7 | Overview section | Not started | |
-| 8 | Patient table | Not started | |
-| 9 | Patient drawer | Not started | |
-| 10 | End-to-end, accessibility and coverage | Not started | |
-| 11 | Production release | Not started | |
+| 2 | Backend: database and REST API (Parts 2a–2b) | Not started | |
+| 3 | Seed data and backend deploy (Parts 3a–3b) | Not started | |
+| 4 | Frontend: shell, overview and table (Parts 4a–4c) | Not started | |
+| 5 | Patient drawer and end-to-end quality (Parts 5a–5b) | Not started | |
+| 6 | Production release | Not started | |
 
-Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`.
+Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
+
+Phases 2–5 were originally ten separate phases and were merged into four to reduce overhead. Each keeps its original parts, which are the natural places to split a phase across sessions (rule 5).
 
 ---
 
@@ -37,10 +34,10 @@ These rules exist to limit **context rot** (details from earlier work drifting o
 
 ### Context
 
-1. **One phase per session.** Start each phase in a fresh session. Don't carry a phase across sessions unless it's been split (see rule 5).
+1. **One phase per session.** Start each phase in a fresh session. Don't carry a phase across sessions unless it's been split (see rule 5). Phases 2–5 are larger, so splitting them at a part boundary is expected if the session gets long.
 2. **Read before you build.** At the start of every phase, read, in this order:
    - `AGENTS.md`
-   - This file's "Execution rules", "Human action protocol" and the current phase's section
+   - This file's "Execution rules", "Human action protocol" and the current phase's section (all of its parts)
    - The spec sections the phase lists under **Read first**
    - Everything in `docs/live/`
    - The **Handoff notes** at the bottom of this file
@@ -106,14 +103,14 @@ Steps marked **🧑 HUMAN CHECK** are validation: the human looks at something, 
 | ----- | ---- | ---- |
 | 0 | Action | Log in to the Firebase CLI. Confirm the Firebase project ID. Install Java if the emulators require it. |
 | 0 | Action | Approve pushing to GitHub. |
-| 5 | Action | Provision Data Connect / Cloud SQL in production (possibly a one-time local deploy). |
-| 5 | Action | Create the CI service account and add it to GitHub secrets. |
-| 5 | Check | Open the production API URL in a browser. |
-| 5 | Action | Approve seeding production. |
-| 6–9 | Check | Open the local app in a browser and run through each phase's checklist. |
-| 10 | Check | Confirm CI is green on GitHub. |
-| 11 | Check | Final acceptance test of the live site. |
-| 11 | Action | Approve moving the spec to `docs/implemented/`. |
+| 3 (Part 3b) | Action | Provision Data Connect / Cloud SQL in production (possibly a one-time local deploy). |
+| 3 (Part 3b) | Action | Create the CI service account and add it to GitHub secrets. |
+| 3 (Part 3b) | Check | Open the production API URL in a browser. |
+| 3 (Part 3b) | Action | Approve seeding production. |
+| 4–5 (Parts 4a–5a) | Check | Open the local app in a browser and run through each part's checklist. |
+| 5 (Part 5b) | Check | Confirm CI is green on GitHub. |
+| 6 | Check | Final acceptance test of the live site. |
+| 6 | Action | Approve moving the spec to `docs/implemented/`. |
 
 ---
 
@@ -148,7 +145,7 @@ Numbers the spec left open, confirmed by the human.
 4. Vitest configured in each workspace, plus a root script that runs them all. One placeholder test per workspace, to prove wiring.
 5. `.gitignore` (node_modules, build output, `.env*` except `.env.example`, emulator data, coverage), `.env.example`, `.editorconfig`.
 6. `firebase-tools` as a root dev dependency. `.firebaserc` pointing at the human's project ID.
-7. GitHub Actions workflow `ci.yml`, on push and pull request: install, lint, typecheck, test, `npm audit` (fail on high and critical). Deploy steps come in Phase 5.
+7. GitHub Actions workflow `ci.yml`, on push and pull request: install, lint, typecheck, test, `npm audit` (fail on high and critical). Deploy steps come in Part 3b.
 8. A root `README.md` with setup steps (filled out more in later phases).
 
 **🧑 HUMAN ACTION:**
@@ -172,7 +169,7 @@ Numbers the spec left open, confirmed by the human.
 
 **Verify first:**
 - The installed Zod major version and its API (string checks, `.strict()`, refinements, ISO date handling, `z.infer`).
-- Which Zod major version `mantine-form-zod-resolver` supports. Phase 9 depends on this, so pin a compatible Zod now and record it in the Handoff notes.
+- Which Zod major version `mantine-form-zod-resolver` supports. Part 5a depends on this, so pin a compatible Zod now and record it in the Handoff notes.
 
 **Tasks:**
 1. `shared/` package exports:
@@ -193,7 +190,7 @@ Numbers the spec left open, confirmed by the human.
    - It's between `1900-01-01` and today, inclusive.
    - "Today" is computed at validation time, not fixed when the module loads.
 4. A helper that turns Zod errors into the spec's error shape: `{ error: { code, message, fields } }`.
-5. A shared **injection payload list** (`shared/test/payloads.ts`) for reuse by the API tests in Phase 3.
+5. A shared **injection payload list** (`shared/test/payloads.ts`) for reuse by the API tests in Part 2b.
 6. A build setup so `functions/` and `web/` can import `shared/`.
 
 **Tests / exit criteria:**
@@ -210,7 +207,11 @@ Numbers the spec left open, confirmed by the human.
 
 ---
 
-## Phase 2: Database (Data Connect)
+## Phase 2: Backend: database and REST API
+
+**Goal:** the Data Connect database and the Express REST API, running and tested on the local emulators. Built in parts, in order; each part's exit criteria must pass before the next part starts.
+
+### Part 2a: Database (Data Connect)
 
 **Goal:** the Postgres schema and every database operation the API needs, running on the local emulator and proven with a spike.
 
@@ -255,9 +256,7 @@ Numbers the spec left open, confirmed by the human.
 - Integration tests run every operation against the emulator: create, read, update, status history, soft delete, search in both modes (including `'`, `%` and `_` as literal text), every sort column in both directions, the default order, pagination, counts and stats.
 - `docs/live/database.md` matches the real schema exactly.
 
----
-
-## Phase 3: REST API
+### Part 2b: REST API
 
 **Goal:** the Express API on Cloud Functions, implementing every endpoint and rule in the spec, tested thoroughly against the emulator.
 
@@ -278,7 +277,7 @@ Numbers the spec left open, confirmed by the human.
    - Rate limiter.
    - Error handling and a 404 handler.
 2. Validation middleware using the shared schemas for request bodies and query strings, returning the spec's error shape.
-3. The seven endpoints from the spec, calling only the Phase 2 operations. Deleted or missing patients return `404` everywhere. `PATCH` writes a history row only when `status` actually changes.
+3. The seven endpoints from the spec, calling only the Part 2a operations. Deleted or missing patients return `404` everywhere. `PATCH` writes a history row only when `status` actually changes.
 4. Duplicate check on `POST` and `PATCH`, per the spec's *Duplicate patients* section: `409 DUPLICATE_PATIENT` for an identical patient (never overridable), `409 POSSIBLE_DUPLICATE` with the matches for a different address, and saving when `?confirmDuplicate=true` is sent. A unique-constraint violation on `dedupeKey` from the database is also returned as `DUPLICATE_PATIENT`.
 5. Optimistic locking on `PATCH` (spec *Concurrent edits*): a stale or missing `version` returns `409 EDIT_CONFLICT` or `400`.
 6. Errors: `400`, `404`, `409`, `413`, `429`, `500`. A `500` never exposes internal details.
@@ -304,7 +303,11 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 ---
 
-## Phase 4: Seed script
+## Phase 3: Seed data and backend deploy
+
+**Goal:** the seed script, then the backend deployed to production through CI and seeded (D-036). Built in parts, in order; each part's exit criteria must pass before the next part starts.
+
+### Part 3a: Seed script
 
 **Goal:** a reproducible script that loads the 1,000 fictional patients through the API, plus a small-seed mode for tests.
 
@@ -336,9 +339,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Running a full seed against the emulator finishes, and `GET /patients/stats` shows the expected non-deleted total and status counts.
 - Running the seed a second time is refused by the guard.
 
----
-
-## Phase 5: Backend deploy and CI/CD
+### Part 3b: Backend deploy and CI/CD
 
 **Goal (D-036):** the backend running in production, reached through the Hosting rewrite, deployed by CI, and seeded. Deploying the backend before building the frontend surfaces production-only problems (provisioning, permissions, routing) early, while the system is still small.
 
@@ -372,7 +373,11 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 ---
 
-## Phase 6: Frontend foundation
+## Phase 4: Frontend: shell, overview and table
+
+**Goal:** the React app shell, the overview section and the full patient table, against the local API. Built in parts, in order; each part's exit criteria must pass before the next part starts.
+
+### Part 4a: Frontend foundation
 
 **Goal:** the React app shell: providers, API client, URL state and the page layout, talking to the local API.
 
@@ -402,9 +407,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Component and unit tests: the API client (success and error shape), URL state round-trips and the invalid-URL fallback, and the date formatter (including dates near midnight and around time zone changes).
 - `docs/live/site-behavior.md` describes the page structure as built.
 
----
-
-## Phase 7: Overview section
+### Part 4b: Overview section
 
 **Goal:** the Patient Count and the status donut, driven by `GET /patients/stats`.
 
@@ -414,7 +417,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 **Tasks:**
 1. Patient Count card: the total of non-deleted patients, in a large font.
-2. Breakdown card: a donut with one slice per status and a consistent status-to-color map. The map is shared with the badges in Phase 8. Colors are placeholders until theming.
+2. Breakdown card: a donut with one slice per status and a consistent status-to-color map. The map is shared with the badges in Part 4c. Colors are placeholders until theming.
 3. Clicking a slice sets `status` in the URL and resets `page` to 1.
 4. Skeletons while loading, and an error toast with Retry if the request fails.
 
@@ -427,9 +430,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Component tests: the count renders, the donut gets the right data, clicking a slice updates the URL, skeletons show while loading, and an error shows a toast.
 - `docs/live/site-behavior.md` is updated.
 
----
-
-## Phase 8: Patient table
+### Part 4c: Patient table
 
 **Goal:** the full patient table, with search, toggle, filter, tri-state sorting and pagination, all server-side.
 
@@ -443,19 +444,19 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Its loading overlay.
 
 **Tasks:**
-1. Ten columns, in the spec's order. The Street column combines Street 1 and 2. Dates are formatted `DD-MMM-YYYY`. Status shows as a colored badge using the Phase 7 color map.
-2. All table state comes from and goes to the URL (Phase 6 hook). Sorting cycles ascending → descending → off, and off means newest first.
-3. Toolbar: a search box with a ~300 ms debounce, the Names/Address toggle, the status filter, and an **Add patient** button. Leave the button's action as a stub until Phase 9.
+1. Ten columns, in the spec's order. The Street column combines Street 1 and 2. Dates are formatted `DD-MMM-YYYY`. Status shows as a colored badge using the Part 4b color map.
+2. All table state comes from and goes to the URL (Part 4a hook). Sorting cycles ascending → descending → off, and off means newest first.
+3. Toolbar: a search box with a ~300 ms debounce, the Names/Address toggle, the status filter, and an **Add patient** button. Leave the button's action as a stub until Part 5a.
 4. Pagination with page sizes 25, 50 and 100. Changing filters, search or page size resets to page 1.
 5. Previous rows stay visible under a loading overlay while the next page loads. Skeleton rows on first load.
 6. Empty states: "No patients yet" with **Add patient**, and "No patients match" with **Clear filters**.
-7. Clicking a row opens the drawer. Stub it until Phase 9.
+7. Clicking a row opens the drawer. Stub it until Part 5a.
 
 **🧑 HUMAN CHECK:** open the app and confirm:
 - All 10 columns show, in order.
 - Searching "mit" in Names mode finds names containing "mit".
 - Address mode finds patients by city or ZIP.
-- The status filter works, and the donut click from Phase 7 filters the table.
+- The status filter works, and the donut click from Part 4b filters the table.
 - Every column cycles ascending, descending, default.
 - Page sizes 25, 50 and 100 work.
 - Refreshing the page keeps all filters, and the back button works.
@@ -467,7 +468,11 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 ---
 
-## Phase 9: Patient drawer
+## Phase 5: Patient drawer and end-to-end quality
+
+**Goal:** the side drawer (view, history, create, edit, delete), then end-to-end, accessibility and coverage gates in CI. Built in parts, in order; each part's exit criteria must pass before the next part starts.
+
+### Part 5a: Patient drawer
 
 **Goal:** view, history, create, edit and delete, in the side drawer.
 
@@ -507,9 +512,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 - Component tests: inline form errors (client and API), state dropdown typing, date input bounds and typed parsing, the discard dialog, the delete confirm and toast, history rendering, only changed fields being sent (plus `version`), both duplicate responses, the edit-conflict message, and Save being disabled while saving.
 - `docs/live/site-behavior.md` is updated.
 
----
-
-## Phase 10: End-to-end, accessibility and coverage
+### Part 5b: End-to-end, accessibility and coverage
 
 **Goal:** prove the whole system works together in a real browser, enforce every quality gate in CI, and add the production smoke test.
 
@@ -539,7 +542,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 ---
 
-## Phase 11: Production release
+## Phase 6: Production release
 
 **Goal:** the finished first version live in production, with docs that match it.
 
@@ -547,7 +550,7 @@ Use the **Confirmed values** table for the rate limit, body limit and search len
 
 **Tasks:**
 1. Push the final state to `main`, and confirm the CI deploy and smoke test pass.
-2. **🧑 HUMAN CHECK: acceptance test** on `https://<project-id>.web.app`. Run through the Phase 7, 8 and 9 checklists against production, and check that refreshing the page and opening a shared link both restore the same view.
+2. **🧑 HUMAN CHECK: acceptance test** on `https://<project-id>.web.app`. Run through the Part 4b, 4c and 5a checklists against production, and check that refreshing the page and opening a shared link both restore the same view.
 3. Final docs pass:
    - The README covers setup, local development, testing, seeding and deploys.
    - Every decision made during implementation is logged with the human's justification.
@@ -570,11 +573,11 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **TypeScript is held at 6.x:** typescript-eslint 8.75.0 supports TypeScript `>=4.8.4 <6.1.0`. TypeScript 7 (the native Go port) is out, but don't upgrade until typescript-eslint supports it.
 - **Vitest 5 needs Node `^22.12.0`.**
 - **Node 22 on Cloud Functions:** deprecated 2027-04-30, decommissioned 2027-10-31 (Google's runtime table). The human chose to keep 22. Firebase's docs set the runtime with `engines` in `functions/package.json`, or `"runtime": "nodejs22"` in `firebase.json`, which takes precedence.
-- **Java:** not needed. Of the emulators, only Realtime Database, Firestore and part of Storage use Java. The Data Connect emulator runs a built-in PGlite (PostgreSQL 17) and needs Node 18+. Java 11 is installed on the human's machine anyway; the suite's minimum is JDK 11. Phase 10 doesn't need `setup-java` in CI for Functions, Hosting or Data Connect.
+- **Java:** not needed. Of the emulators, only Realtime Database, Firestore and part of Storage use Java. The Data Connect emulator runs a built-in PGlite (PostgreSQL 17) and needs Node 18+. Java 11 is installed on the human's machine anyway; the suite's minimum is JDK 11. Part 5b doesn't need `setup-java` in CI for Functions, Hosting or Data Connect.
 - **Data Connect is now branded "SQL Connect"** in Firebase's docs; the old URLs still work.
 - **Firebase project:** ID `finni-take-home`, number 720009693703, set in `.firebaserc` (`projects.default`). The human's CLI is logged in.
 - **npm audit:** firebase-tools 15.39.0 depends on `tar` 7.x, which has high-severity advisories that can't be fixed (fixed only in tar 8.0.2+). CI audits production dependencies only (`--omit=dev`), per D-041. Re-check when firebase-tools updates.
-- **TypeScript config:** module `ESNext` with `moduleResolution: Bundler`, because the API will be bundled (Phase 3) and the web app built by Vite. Each workspace sets `types` explicitly, since TypeScript 6 defaults it to `[]`.
+- **TypeScript config:** module `ESNext` with `moduleResolution: Bundler`, because the API will be bundled (Part 2b) and the web app built by Vite. Each workspace sets `types` explicitly, since TypeScript 6 defaults it to `[]`.
 - **ESLint** uses typed linting (`projectService`): every linted `.ts` file must be in a workspace `tsconfig.json` `include`. Root `*.js` config files use the default project.
 - **Local npm 11 (Node 24)** has an install-scripts allowlist and skips `re2` and `protobufjs` install scripts (both pulled in by firebase-tools). That's harmless so far. Under Node 22 (npm 10) they run normally.
 - **CI:** the first run on `main` (97f57c3) was green: https://github.com/pakmonsterr/hanna_pak_finni_take-home/actions/runs/49024669052. It uses `actions/checkout@v7` and `actions/setup-node@v7`, with `node-version-file: .nvmrc` and the npm cache.
@@ -582,13 +585,13 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 ### Phase 1 (2026-12-12)
 
 - **Versions (exact pins):** Zod 4.6.7 (a dependency of `shared/`), fast-check 4.11.0 and `@vitest/coverage-v8` 5.1.2 (dev dependencies of `shared/`).
-- **Zod and the form resolver (for Phase 9):** `mantine-form-zod-resolver` 1.3.0 (the latest) has the peer dependency `zod >=3.25.0` and exports two resolvers: `zodResolver` for Zod 3 and **`zod4Resolver` for Zod 4**. Use `zod4Resolver`. It calls `parse` from `zod/v4/core` synchronously, so the schemas must stay free of async refinements. Check `@mantine/form`'s own peer range when installing it (9.9.1 needs React `^19.2.0`).
+- **Zod and the form resolver (for Part 5a):** `mantine-form-zod-resolver` 1.3.0 (the latest) has the peer dependency `zod >=3.25.0` and exports two resolvers: `zodResolver` for Zod 3 and **`zod4Resolver` for Zod 4**. Use `zod4Resolver`. It calls `parse` from `zod/v4/core` synchronously, so the schemas must stay free of async refinements. Check `@mantine/form`'s own peer range when installing it (9.9.1 needs React `^19.2.0`).
 - **Zod 4 API notes:** `z.strictObject`, `.overwrite()` for in-place normalization, `.superRefine`, `z.iso.date()` (rejects impossible dates such as `2023-02-29`), `z.flattenError` and `z.treeifyError`. Don't use `z.coerce.number()` on query parameters: it turns `''` into `0` and `['2']` into `2`. `ListQuerySchema` parses numbers from strings with a regex instead.
-- **Importing `shared/`:** `web/` and `functions/` depend on `"@fakey/shared": "0.0.0"`. The package has no build step (D-042); its `exports` map `.` to `./src/index.ts` and `./test/payloads` to `./test/payloads.ts`. The Phase 3 bundler (esbuild) must bundle `@fakey/shared` and `zod` into the function, not mark them external.
+- **Importing `shared/`:** `web/` and `functions/` depend on `"@fakey/shared": "0.0.0"`. The package has no build step (D-042); its `exports` map `.` to `./src/index.ts` and `./test/payloads` to `./test/payloads.ts`. The Part 2b bundler (esbuild) must bundle `@fakey/shared` and `zod` into the function, not mark them external.
 - **"Today":** the API's default schemas (`PatientCreateSchema`, `PatientUpdateSchema`) use `todayInLatestZone` (UTC+14). The web form must build its own with `createPatientSchemas(todayInLocalZone)`.
 - **Schema outputs:** `middleName` and `street2` come out as `null` when empty. In an update, a field left out stays out of the result (so the API leaves it unchanged), while `null` or `''` clears it. Update results always include `version`.
-- **Errors:** use `validationError(zodError, 'Invalid patient data')` for 400s. Unknown keys appear in `fields` as "Unknown field"; whole-body problems (not an object, nothing to update) become the top-level `message`. `fields` is built with a `Map`, because writing `constructor` or `__proto__` onto a plain object misbehaves; Phase 3 should keep any similar code on `Map` or `Object.hasOwn`.
-- **Duplicates:** `checkDuplicates(candidate, existing, excludeId)` compares in memory, using the same normalization as `dedupeKey`. Phase 3 has to fetch the candidates (non-deleted patients with the same normalized first name, last name and DOB) and then call it. Decide how in Phase 2/3: for example, a stored `matchKey` column, or a case-insensitive query followed by filtering with the helper.
-- **Not done here, for Phase 3:** escaping `%`, `_` (and `\`) in search terms. Verify Data Connect's `ilike` escape behavior first. A schema for the `:id` path parameter (UUID) wasn't added; decide 400 vs 404 for malformed IDs in Phase 3.
+- **Errors:** use `validationError(zodError, 'Invalid patient data')` for 400s. Unknown keys appear in `fields` as "Unknown field"; whole-body problems (not an object, nothing to update) become the top-level `message`. `fields` is built with a `Map`, because writing `constructor` or `__proto__` onto a plain object misbehaves; Part 2b should keep any similar code on `Map` or `Object.hasOwn`.
+- **Duplicates:** `checkDuplicates(candidate, existing, excludeId)` compares in memory, using the same normalization as `dedupeKey`. Part 2b has to fetch the candidates (non-deleted patients with the same normalized first name, last name and DOB) and then call it. Decide how in Part 2a/3: for example, a stored `matchKey` column, or a case-insensitive query followed by filtering with the helper.
+- **Not done here, for Part 2b:** escaping `%`, `_` (and `\`) in search terms. Verify Data Connect's `ilike` escape behavior first. A schema for the `:id` path parameter (UUID) wasn't added; decide 400 vs 404 for malformed IDs in Part 2b.
 - **Payloads:** `@fakey/shared/test/payloads` exports `REJECTED_TEXT`, `SEARCH_LITERAL`, `SEARCH_REJECTED`, `LITERAL_NAME_TEXT` (SQL-shaped but valid names, which must round-trip unchanged through the API), `WRONG_TYPES` and `EXTRA_FIELDS`.
 - **Local Node:** the default `node` on the human's machine is 24 (npm 11). Phase 1 ran installs and tests with Homebrew's Node 22 (`/opt/homebrew/bin`), to match CI and `.nvmrc`.

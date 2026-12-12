@@ -11,8 +11,8 @@ An npm workspaces monorepo (D-031):
 | Folder       | Package            | Contents today |
 | ------------ | ------------------ | -------------- |
 | `shared/`    | `@fakey/shared`    | Zod schemas, constants, types and helpers shared by the API and the web app (see below). |
-| `functions/` | `@fakey/functions` | A test proving it can import `@fakey/shared`. The Express API arrives in Phase 3. |
-| `web/`       | `@fakey/web`       | A test proving it can import `@fakey/shared`. The React app arrives in Phase 6. |
+| `functions/` | `@fakey/functions` | A test proving it can import `@fakey/shared`. The Express API arrives in Phase 2. |
+| `web/`       | `@fakey/web`       | A test proving it can import `@fakey/shared`. The React app arrives in Phase 4. |
 
 ## Shared package (`shared/`)
 
@@ -32,7 +32,7 @@ The single source of truth for validation (D-021). Everything is exported from `
 | `test/payloads.ts` | The shared injection payload list, also exported as `@fakey/shared/test/payloads` for the API tests. |
 
 - **No build step (D-042):** `package.json` `exports` point at the TypeScript source (`./src/index.ts` and `./test/payloads.ts`). `web/` and `functions/` depend on `@fakey/shared` through npm workspaces and compile it with their own tooling. Imports inside `shared/` are extensionless, which TypeScript's `Bundler` resolution, Vite and esbuild all support.
-- **Zod 4** (4.6.7). The web form will use `zod4Resolver` from `mantine-form-zod-resolver` (Phase 9).
+- **Zod 4** (4.6.7). The web form will use `zod4Resolver` from `mantine-form-zod-resolver` (Phase 5).
 - **Tests** live in `shared/test/`: boundary tests for every rule, the injection payload suite, and fast-check property tests. `npm test` in `shared/` runs with coverage, and the Vitest config enforces 100% statements, branches, functions and lines on `shared/src`.
 
 ## Tooling
@@ -47,4 +47,4 @@ The single source of truth for validation (D-021). Everything is exported from `
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, test and `npm audit --omit=dev --audit-level=high` (D-041). There's no deploy job yet; it's added in Phase 5.
+`.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, test and `npm audit --omit=dev --audit-level=high` (D-041). There's no deploy job yet; it's added in Phase 3.

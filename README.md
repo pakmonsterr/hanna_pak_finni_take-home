@@ -65,4 +65,4 @@ Local development, seeding and deploys are documented here as later phases add t
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and `npm audit` (production dependencies, high and critical) on every push and pull request. Deploys are added in Phase 5 and only ever run from CI.
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and `npm audit` (production dependencies, high and critical) on every push and pull request. Deploys are added in Phase 3 and only ever run from CI.
