@@ -95,7 +95,7 @@ The API checks for duplicates whenever a patient is created or edited. It compar
 - **Same key but a different address → warning, can override.** This could be a namesake. The API returns `409` with code `POSSIBLE_DUPLICATE` and the matching patients. The provider can confirm and resend with `?confirmDuplicate=true`, and then it's saved.
 - **No match → saved normally.**
 - Twins (same last name, date of birth and address, different first name) don't match the key, so they save with no warning.
-- Edits run the same check, excluding the patient being edited.
+- Edits run the same check, excluding the patient being edited, but only when the edit changes the first name, last name, date of birth or address (compared after normalization). An edit that changes none of them, e.g. only the status of a confirmed namesake, never warns again (D-048).
 - **Finding candidates (D-044):** the API fetches the non-deleted patients with the same date of birth (an indexed query) and compares names and addresses with the shared normalization above.
 - **Race-proof (D-039):** the API's check gives friendly responses, but the database has the final say. The `dedupeKey` column has a unique constraint, so if two identical creates or edits arrive at the same moment and both pass the API's check, Postgres rejects the second. The API turns that rejection into the same `409 DUPLICATE_PATIENT`.
 
@@ -445,7 +445,9 @@ All routes are prefixed with `/api/v1`.
 | `PATCH`  | `/patients/:id`                | Update only the fields sent (writes a history row if status changed). Runs the duplicate check. |
 | `DELETE` | `/patients/:id`                | Soft delete (sets `deletedAt`) |
 
-Deleted patients return `404` from every route.
+Deleted patients return `404` from every route. A malformed patient ID (not a UUID) returns `400` with a field error on `id`.
+
+Responses: `GET /patients/:id`, `POST` (`201`, with a `Location` header) and `PATCH` (`200`) return the patient. `GET /patients/:id/history` returns `{ "data": [ /* entries */ ] }`. `DELETE` returns `204` with no body. `409` duplicate errors include the matching patients in `matches`, except when the database's unique `dedupeKey` caught a race.
 
 `POST` and `PATCH` accept an optional `?confirmDuplicate=true` query parameter, which overrides a `POSSIBLE_DUPLICATE` warning (but never a `DUPLICATE_PATIENT` rejection).
 
@@ -475,7 +477,7 @@ Every error uses one shape:
 { "error": { "code": "VALIDATION_ERROR", "message": "Invalid patient data", "fields": { "zip": "Must be 5 digits" } } }
 ```
 
-`fields` is included only for validation errors, so the form can highlight the right inputs.
+`fields` is included only for validation errors, so the form can highlight the right inputs. Exception: Cloud Functions parses JSON before the API runs, so a body that isn't valid JSON gets the platform's own `400` response.
 
 | Status | When |
 | ------ | ---- |

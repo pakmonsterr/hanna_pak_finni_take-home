@@ -2,9 +2,20 @@
   "dataconnect": {
     "source": "dataconnect"
   },
+  "functions": [
+    {
+      "source": "functions/dist",
+      "codebase": "default",
+      "runtime": "nodejs22",
+      "predeploy": ["npm run build -w functions"]
+    }
+  ],
   "emulators": {
     "dataconnect": {
       "port": 9399
+    },
+    "functions": {
+      "port": 5001
     },
     "ui": {
       "enabled": false

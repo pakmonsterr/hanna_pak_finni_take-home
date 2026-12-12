@@ -46,3 +46,8 @@ export interface StatusHistoryEntry {
   toStatus: PatientStatus;
   changedAt: string;
 }
+
+/** `GET /patients/:id/history` */
+export interface StatusHistoryResponse {
+  data: StatusHistoryEntry[];
+}

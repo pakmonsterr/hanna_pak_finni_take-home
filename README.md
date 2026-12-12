@@ -51,13 +51,14 @@ The Firebase project ID is set in `.firebaserc`.
 
 Run from the repo root:
 
-| Script                           | What it does                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------ |
-| `npm run lint`                   | ESLint, then a Prettier formatting check                                       |
-| `npm run format`                 | Formats every file with Prettier                                               |
-| `npm run typecheck`              | `tsc --noEmit` in every workspace                                              |
-| `npm test`                       | Vitest in every workspace. `functions/` runs inside the Data Connect emulator. |
-| `npm run emulators -w functions` | Starts the Data Connect emulator (project `demo-fakey`) for manual testing     |
+| Script                           | What it does                                                                                                                                                           |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`                   | ESLint, then a Prettier formatting check                                                                                                                               |
+| `npm run format`                 | Formats every file with Prettier                                                                                                                                       |
+| `npm run typecheck`              | `tsc --noEmit` in every workspace                                                                                                                                      |
+| `npm run build`                  | Bundles the API into `functions/dist/` (the deploy folder)                                                                                                             |
+| `npm test`                       | Vitest in every workspace. `functions/` runs inside the Data Connect emulator.                                                                                         |
+| `npm run emulators -w functions` | Builds, then starts the Data Connect and Functions emulators (project `demo-fakey`). The API is at `http://127.0.0.1:5001/demo-fakey/us-central1/api/api/v1/patients`. |
 
 Local development, seeding and deploys are documented here as later phases add them.
 
