@@ -15,7 +15,7 @@ The agent updates this table at the end of every phase.
 | Phase | Name | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | 0 | Foundation and tooling | Done | 97f57c3 |
-| 1 | Shared schemas | Done | _pending_ |
+| 1 | Shared schemas | Done | fffdc2e |
 | 2 | Database (Data Connect) | Not started | |
 | 3 | REST API | Not started | |
 | 4 | Seed script | Not started | |
