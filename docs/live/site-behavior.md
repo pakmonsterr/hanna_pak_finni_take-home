@@ -1,6 +1,6 @@
 # Site Behavior
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 What the site does today, as built.
 
@@ -20,7 +20,7 @@ One page, top to bottom: the title "Fakey", the overview section, then the patie
 
 **Columns**, in order: Status (colored badge), Last name, First name, Middle name (blank if none), Date of birth, Street (street 1 and street 2 joined with ", "), City, State, ZIP, Date added. Dates show as `DD-MMM-YYYY`; a date of birth is never shifted by time zone, and Date added is the date the patient was created in the viewer's time zone. Very long unbroken text wraps inside the Street and City columns.
 
-**Toolbar**, left to right: the search box, the Names/Address toggle, the status filter (clearable, "All statuses" when empty) and **Add patient**.
+**Toolbar**, left to right: the status filter (clearable, "All statuses" when empty), the search box, the Names/Address toggle and **Add patient**.
 
 - **Search:** sent about 300 ms after typing stops. Names mode matches first, middle or last name; Address mode matches street 1, street 2, city, state or ZIP. Capped at 100 characters.
 - **Sorting:** every column header sorts. Clicking cycles ascending → descending → off; clicking another column starts it ascending. Off is the default order, newest added first.

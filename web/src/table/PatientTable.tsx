@@ -82,6 +82,15 @@ export function PatientTable({ onAddPatient, onOpenPatient }: PatientTableProps)
     <Stack gap="sm">
       <Group justify="space-between" align="flex-end">
         <Group align="flex-end">
+          <Select
+            label="Status"
+            placeholder="All statuses"
+            data={STATUS_OPTIONS}
+            value={query.status ?? null}
+            onChange={(value) => setQuery({ status: value ?? undefined })}
+            clearable
+            w={180}
+          />
           <TextInput
             label="Search"
             placeholder={query.searchMode === 'name' ? 'Search names' : 'Search addresses'}
@@ -98,15 +107,6 @@ export function PatientTable({ onAddPatient, onOpenPatient }: PatientTableProps)
             data={SEARCH_MODE_OPTIONS}
             value={query.searchMode}
             onChange={(value) => setQuery({ searchMode: value as SearchMode })}
-          />
-          <Select
-            label="Status"
-            placeholder="All statuses"
-            data={STATUS_OPTIONS}
-            value={query.status ?? null}
-            onChange={(value) => setQuery({ status: value ?? undefined })}
-            clearable
-            w={180}
           />
         </Group>
         <Button onClick={onAddPatient}>Add patient</Button>

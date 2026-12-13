@@ -1,6 +1,6 @@
 # Initial Site Spec
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 Draft spec for the first version of the patient management app, built up as brainstorming settles each question. Sections marked **TBD** are still open.
 
@@ -515,7 +515,7 @@ Every error uses one shape:
 
 ### Toolbar
 
-Above the table, left to right: search box with the Names/Address toggle, status filter, and the **Add patient** button.
+Above the table, left to right: status filter, search box with the Names/Address toggle, and the **Add patient** button.
 
 ### Side drawer
 
