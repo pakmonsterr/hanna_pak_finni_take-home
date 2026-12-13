@@ -56,7 +56,8 @@ mutation UpdatePatient(
   $state: String!
   $zip: String!
   $dedupeKey: String!
-  $changes: [PatientFieldChange_Data!]!
+  # @allow is required on _Data variables: only these fields, at most one row per HISTORY_FIELDS entry.
+  $changes: [PatientFieldChange_Data!]! @allow(fields: "patientId field fromValue toValue", maxCount: 9)
 ) @auth(level: NO_ACCESS) @transaction {
   patient_updateMany(
     where: { id: { eq: $id }, version: { eq: $version }, deletedAt: { isNull: true } }
@@ -96,7 +97,8 @@ mutation UpdatePatientWithStatusChange(
   $state: String!
   $zip: String!
   $dedupeKey: String!
-  $changes: [PatientFieldChange_Data!]!
+  # @allow is required on _Data variables: only these fields, at most one row per HISTORY_FIELDS entry.
+  $changes: [PatientFieldChange_Data!]! @allow(fields: "patientId field fromValue toValue", maxCount: 9)
 ) @auth(level: NO_ACCESS) @transaction {
   patient_updateMany(
     where: { id: { eq: $id }, version: { eq: $version }, deletedAt: { isNull: true } }
