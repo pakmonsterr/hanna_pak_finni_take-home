@@ -184,7 +184,7 @@ The full seed is about 1,400 requests and takes about 5–6 minutes. Expected st
 | Function | `api`, 2nd gen, Node 22, `us-central1` |
 | Data Connect | service `fakey`, `us-central1`; Cloud SQL instance `fakey-fdc`, database `fdcdb` |
 
-**Deploys are manual (D-049):** `npm run deploy` builds the function bundle and the web app and runs `firebase deploy --only dataconnect,functions,hosting`. The first deploy created the Data Connect service and the Cloud SQL instance itself (no prompts). `dataconnect.yaml` sets `schemaValidation: 'STRICT'`; when the database schema differs, the CLI shows the SQL and asks before running it (destructive changes are labelled). There are no production secrets yet.
+**Deploys are manual (D-049):** `npm run deploy` runs `deploy:db` (`firebase dataconnect:compile`, then `firebase deploy --only dataconnect`), `deploy:api` (`--only functions`, which builds the bundle via the `predeploy` hook) and `deploy:web` (builds `web/dist/`, then `--only hosting`), in that order, so the API never goes live before the schema and queries it needs. Each step can run on its own for a partial deploy. The first deploy created the Data Connect service and the Cloud SQL instance itself (no prompts). `dataconnect.yaml` sets `schemaValidation: 'STRICT'`; when the database schema differs, the CLI shows the SQL and asks before running it (destructive changes are labelled). There are no production secrets yet.
 
 ## Tooling
 
@@ -199,3 +199,5 @@ The full seed is about 1,400 requests and takes about 5–6 minutes. Expected st
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request: `npm ci`, lint, typecheck, build (bundles the function), test and `npm audit --omit=dev --audit-level=high`. The `functions/` tests start the Data Connect emulator themselves (`firebase emulators:exec`); it downloads its binary on first use and needs no Java. CI never deploys (D-049).
+
+A pre-push git hook (`.githooks/pre-push`, enabled by the root `prepare` script setting `core.hooksPath`) runs `npm run check`: lint, typecheck, build, test and the same audit as CI.

@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-13_
 
-The phased plan for building the first version of Fakey from `docs/plans/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then an end-to-end test and release. Deploys are manual and CI runs checks only (D-049). Every phase ends with tests that must pass before the next phase starts.
+The phased plan for building the first version of Fakey from `docs/implemented/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then an end-to-end test and release. Deploys are manual and CI runs checks only (D-049). Every phase ends with tests that must pass before the next phase starts.
 
 Out of scope: auth (`plans/authentication.md`) and theming (`plans/UI-theming.md`).
 
@@ -19,7 +19,7 @@ The agent updates this table at the end of every phase.
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Done | 1156f78 |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Done | 8b6a349 |
-| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Blocked (waiting on human): Part 5b deploy | |
+| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Done | 2c71d99 |
 
 Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
 

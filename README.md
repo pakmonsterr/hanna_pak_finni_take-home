@@ -1,9 +1,11 @@
 # Fakey
 
+**Live site: [https://finni-take-home.web.app](https://finni-take-home.web.app)**
+
 A patient management web app, built for the Finni Health SWE II take-home with spec-driven, AI-assisted development.
 
-- **Spec:** [`docs/plans/initial-site-spec.md`](docs/plans/initial-site-spec.md)
-- **Implementation plan and progress:** [`docs/plans/initial-implementation-plan.md`](docs/plans/initial-implementation-plan.md)
+- **Spec:** [`docs/implemented/initial-site-spec.md`](docs/implemented/initial-site-spec.md)
+- **Implementation plan and progress:** [`docs/implemented/initial-implementation-plan.md`](docs/implemented/initial-implementation-plan.md)
 - **Decisions:** [`docs/decisions.md`](docs/decisions.md)
 - **How the system works now:** [`docs/live/`](docs/live/)
 
@@ -62,7 +64,11 @@ Run from the repo root:
 | `npm run dev`                    | Starts the emulators and the web app (http://localhost:5173) together. Seed the empty emulator with `npm run seed -- --small`.                                         |
 | `npm run emulators -w functions` | Builds, then starts the Data Connect and Functions emulators (project `demo-fakey`). The API is at `http://127.0.0.1:5001/demo-fakey/us-central1/api/api/v1/patients`. |
 | `npm run seed`                   | Loads 1,000 fictional patients through the API (see below)                                                                                                             |
-| `npm run deploy`                 | Builds, then `firebase deploy` of Data Connect, Functions and Hosting to production                                                                                    |
+| `npm run check`                  | Runs everything CI runs (lint and formatting, typecheck, build, tests, audit). Runs automatically before every `git push`.                                             |
+| `npm run deploy`                 | Deploys everything to production, in order: database, then API, then web app                                                                                           |
+| `npm run deploy:db`              | Pre-checks, then deploys the Data Connect schema and connector (only needed when `dataconnect/` changes)                                                               |
+| `npm run deploy:api`             | Builds and deploys only the `api` Cloud Function                                                                                                                       |
+| `npm run deploy:web`             | Builds and deploys only the web app to Hosting (fastest; for frontend-only changes)                                                                                    |
 
 ## Local development
 
@@ -93,13 +99,22 @@ Open http://localhost:5173. The emulators start empty each time and keep nothing
 
 ## Deploys
 
-Deploys are manual (D-049), from a machine where `npx firebase login` has been run:
+Deploys are manual (D-049), from a machine where `npx firebase login` has been run. Deploy only the part that changed:
 
-```bash
-npm run deploy
-```
+| Changed                                         | Command                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| Only the web app (`web/`)                       | `npm run deploy:web`                                                 |
+| Only API logic (`functions/`, `shared/`)        | `npm run deploy:api`, then `npm run deploy:web` if `shared/` changed |
+| The database schema or queries (`dataconnect/`) | `npm run deploy`                                                     |
+| Not sure                                        | `npm run deploy`                                                     |
 
-It builds the API bundle and the web app, then deploys the Data Connect schema and connector (`schemaValidation: STRICT`, so the CLI asks before running any SQL migration), the `api` function (`us-central1`) and Hosting (the web app from `web/dist/`, with `/api/**` rewritten to the function). The site is at https://finni-take-home.web.app.
+`npm run deploy` runs all three **in order: database, then API, then web app**, so the API never goes live before the tables and queries it needs.
+
+- `deploy:db` first runs `firebase dataconnect:compile`, which checks the schema and connector against the project the same way the deploy does, so problems surface before anything uploads.
+- Database changes show Firebase prompts (`schemaValidation: STRICT`): a list of "breaking" connector changes to acknowledge, and the SQL migration to approve. Destructive changes are labelled; stop and check before approving those. Frontend- and API-only deploys show no prompts.
+- Once real users depend on the site, make connector changes backward compatible (new inputs optional, old operations marked `@retired` until the next deploy) so a deploy never breaks the version still running.
+
+The API is the `api` function (`us-central1`), and Hosting serves `web/dist/` with `/api/**` rewritten to it. The site is at https://finni-take-home.web.app.
 
 ## Environment variables
 
@@ -107,4 +122,6 @@ It builds the API bundle and the web app, then deploys the Data Connect schema a
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, tests and `npm audit` (production dependencies, high and critical) on every push and pull request. CI doesn't deploy; deploys are manual (see above).
+GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, build, tests and `npm audit` (production dependencies, high and critical) on every push and pull request. CI doesn't deploy; deploys are manual (see above).
+
+A git pre-push hook (`.githooks/pre-push`) runs `npm run check`, the same checks as CI, before every push, so a push that would fail CI is stopped locally. `npm install` turns the hook on (the `prepare` script sets `core.hooksPath`). Skip it in an emergency with `git push --no-verify`.

@@ -20,8 +20,13 @@
     "test": "npm run test --workspaces",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "seed": "npm run seed -w scripts --",
-    "deploy": "npm run build && firebase deploy --only dataconnect,functions,hosting",
-    "dev": "concurrently --names api,web --kill-others \"npm run emulators -w functions\" \"npm run dev -w web\""
+    "check": "npm run lint && npm run typecheck && npm run build && npm test && npm audit --omit=dev --audit-level=high",
+    "deploy": "npm run deploy:db && npm run deploy:api && npm run deploy:web",
+    "deploy:db": "firebase dataconnect:compile && firebase deploy --only dataconnect",
+    "deploy:api": "firebase deploy --only functions",
+    "deploy:web": "npm run build -w web && firebase deploy --only hosting",
+    "dev": "concurrently --names api,web --kill-others \"npm run emulators -w functions\" \"npm run dev -w web\"",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

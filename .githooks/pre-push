@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the same checks as CI before every push, so a push that would fail CI
+# is stopped locally. Skip in an emergency with: git push --no-verify
+echo "pre-push: running npm run check (the same checks as CI)..."
+npm run check

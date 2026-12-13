@@ -6,13 +6,17 @@
 
 ## Workflow
 
-1. Write a comprehensive site spec covering all behavior (`docs/plans/initial-site-spec.md`).
+1. Write a comprehensive site spec covering all behavior (in `docs/plans/`; the first one, now built, is `docs/implemented/initial-site-spec.md`).
 2. Turn it into a phased implementation plan.
 3. Carry out the plan phase by phase.
 
 Don't write app code before the spec and plan exist.
 
-When carrying out `docs/plans/initial-implementation-plan.md`, follow its "Execution rules for agents" and "Human action protocol". At any step marked **🧑 HUMAN ACTION** or **🧑 HUMAN CHECK**, stop, tell me exactly what to do or check, and wait for my confirmation before continuing.
+When carrying out an implementation plan, follow its "Execution rules for agents" and "Human action protocol" (the first plan, `docs/implemented/initial-implementation-plan.md`, defines them). At any step marked **🧑 HUMAN ACTION** or **🧑 HUMAN CHECK**, stop, tell me exactly what to do or check, and wait for my confirmation before continuing.
+
+## Before pushing
+
+- Run `npm run check` (the same checks as CI) and make sure it passes before every push. The pre-push hook runs it too; never bypass it with `--no-verify` without asking me.
 
 ## Docs
 
