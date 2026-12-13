@@ -19,7 +19,7 @@ The app is a single page, top to bottom:
    - The overview always reflects all non-deleted patients. Table search and filters don't change it.
 3. **Patient table:** the patient list with search, filter, sorting and pagination (see Features).
 
-Theming (fonts, colors and other visual choices) is deferred until the functionality is in place. See `plans/UI-theming.md`.
+Theming (fonts, colors and other visual choices) is deferred until the functionality is in place. See `implemented/UI-theming.md`.
 
 ## Patient data
 
@@ -553,7 +553,7 @@ Above the table, left to right: status filter, search box with the Names/Address
 ### Display
 
 - **Dates:** every date, including date of birth and date added, is shown as `DD-MMM-YYYY` (e.g. `14-Mar-1988`).
-- **Status:** a colored badge, one color per status. The donut uses the same colors. The actual colors are decided with theming (`plans/UI-theming.md`).
+- **Status:** a colored badge, one color per status. The donut uses the same colors. The actual colors are decided with theming (`implemented/UI-theming.md`).
 
 ### Loading, empty and error states
 

@@ -4,7 +4,7 @@ _Last updated: 2026-12-13_
 
 The phased plan for building the first version of Fakey from `docs/implemented/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then an end-to-end test and release. Deploys are manual and CI runs checks only (D-049). Every phase ends with tests that must pass before the next phase starts.
 
-Out of scope: auth (`plans/authentication.md`) and theming (`plans/UI-theming.md`).
+Out of scope: auth (`plans/authentication.md`) and theming (`implemented/UI-theming.md`).
 
 ---
 
