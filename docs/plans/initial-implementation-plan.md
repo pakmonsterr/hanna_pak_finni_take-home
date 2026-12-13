@@ -19,7 +19,7 @@ The agent updates this table at the end of every phase.
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Done | 1156f78 |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Done | 8b6a349 |
-| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Blocked (waiting on human): Part 5a human check | |
+| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Blocked (waiting on human): Part 5b deploy | |
 
 Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
 
@@ -619,3 +619,12 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Grouping:** every row from one mutation gets the same `request.time`, so the API groups status and field rows by `changedAt` into one entry per save; this also equals the patient's new `updatedAt` (asserted in the db tests).
 - **API shape:** `GET /patients/:id/history` entries changed from `{ id, fromStatus, toStatus, changedAt }` to `{ changedAt, status, changes }`. The web app and tests were updated together; the seed script doesn't read history.
 - **Deploy:** the schema change needs `npm run deploy` (Data Connect migrates the new table). Not deployed yet.
+
+### Phase 5, Part 5b (2026-12-13)
+
+- **Part 5a human check:** passed (2026-12-13), after moving the status filter left of the search box and adding field-change history (D-051).
+- **Versions (exact pins, root dev dependencies):** `@playwright/test` 1.66.0, `@axe-core/playwright` 4.14.1 (peer `playwright-core >=1.0.0`, resolves to 1.66.0). Chromium is installed with `npx playwright install chromium`, not by `npm install`.
+- **Config:** `e2e/playwright.config.ts`, run with `-c`. `webServer.url` is the stats endpoint through Vite's proxy, so it waits for both the app and the API. `reuseExistingServer: true`, so a running `npm run dev` is used; the seed refuses a non-empty database, so `global-setup.ts` seeds only when `total` is 0. The test uses a unique random last name, so it doesn't depend on the seed and can rerun. A failed run leaves its patient in the emulator (harmless; it restarts empty).
+- **Axe findings, all fixed in the app rather than excluded:** mantine-datatable keeps its empty state in the page at opacity 0 even when rows exist (a hidden, focusable "Add patient"), so it's rendered only when there are no rows; the drawer, dialog and toast close buttons had no accessible name; the history heading skipped a level (h2 → h4, now h3 styled as h4); no `main` landmark; WCAG AA contrast failures from Mantine defaults (the human chose a minimal fix now over excluding the rule until theming): `primaryShade: 8`, `--mantine-color-dimmed` → gray.7 through `cssVariablesResolver`, and dark badge text.
+- **Scan timing:** mid-animation colors fail contrast, so the scan waits for the history to load, the earlier toast to close and 500 ms more.
+- **Hosting:** `public: web/dist`, `/api/**` → function, then `**` → `/index.html`. Headers: `**` `no-cache`, then `/assets/**` `immutable` for a year; the later match wins (checked in the Hosting emulator). The placeholder `hosting/` folder is removed. Root `build` now also runs `vite build`, so CI's build step covers the web app.

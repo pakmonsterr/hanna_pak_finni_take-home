@@ -9,7 +9,7 @@ export function App() {
   const [drawer, setDrawer] = useState<DrawerTarget>(null);
 
   return (
-    <Container fluid py="lg">
+    <Container component="main" fluid py="lg">
       <Stack gap="lg">
         <Title order={1}>Fakey</Title>
         <Overview />

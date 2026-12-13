@@ -1,8 +1,9 @@
 /** The drawer's view mode: details and history, newest first (spec: Side drawer). */
-import { Badge, Button, Group, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core';
+import { Button, Group, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core';
 import type { HistoryField, Patient, PatientHistoryEntry } from '@fakey/shared';
 import { usePatientHistory } from '../api/queries';
-import { STATUS_COLORS, STATUS_LABELS } from '../status';
+import { STATUS_LABELS } from '../status';
+import { StatusBadge } from '../StatusBadge';
 import { formatDate } from '../utils/format-date';
 
 function Field({ label, value }: { label: string; value: string | null }) {
@@ -60,7 +61,7 @@ export function PatientDetails({ patient, onEdit, onDelete }: PatientDetailsProp
   return (
     <Stack gap="md">
       <Group justify="space-between">
-        <Badge color={STATUS_COLORS[patient.status]}>{STATUS_LABELS[patient.status]}</Badge>
+        <StatusBadge status={patient.status} />
         <Group gap="xs">
           <Button variant="default" onClick={onEdit}>
             Edit
@@ -83,7 +84,9 @@ export function PatientDetails({ patient, onEdit, onDelete }: PatientDetailsProp
         <Field label="Date added" value={formatDate(patient.createdAt)} />
       </SimpleGrid>
 
-      <Title order={4}>History</Title>
+      <Title order={3} size="h4">
+        History
+      </Title>
       {history.isPending && <Skeleton height={60} />}
       {history.isError && (
         <Group gap="xs">

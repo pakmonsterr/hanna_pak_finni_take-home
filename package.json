@@ -15,15 +15,18 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "typecheck": "npm run typecheck --workspaces",
-    "build": "npm run build -w functions",
+    "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p e2e",
+    "build": "npm run build -w functions && npm run build -w web",
     "test": "npm run test --workspaces",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "seed": "npm run seed -w scripts --",
     "deploy": "npm run build && firebase deploy --only dataconnect,functions,hosting",
     "dev": "concurrently --names api,web --kill-others \"npm run emulators -w functions\" \"npm run dev -w web\""
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.0",
     "@types/node": "22.20.8",
     "concurrently": "10.1.0",
     "eslint": "10.17.0",

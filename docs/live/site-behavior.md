@@ -14,7 +14,7 @@ One page, top to bottom: the title "Fakey", the overview section, then the patie
 - **Breakdown:** a donut with one slice per status (Inquiry, Onboarding, Active, Churned) and a legend showing each status's count. Hovering a slice shows its count.
 - Clicking a slice, or a legend entry, sets the table's status filter to that status and goes back to page 1. Other table state (search, sort, page size) is kept.
 - The overview always counts all non-deleted patients; table search and filters don't change it.
-- Status colors (placeholders until theming): Inquiry blue, Onboarding yellow, Active green, Churned gray. The table's badges use the same map.
+- Status colors (placeholders until theming): Inquiry blue, Onboarding yellow, Active green, Churned gray. The table's and drawer's badges use the same map, as a light tint with dark text so the label meets WCAG AA contrast.
 
 ## Patient table
 
@@ -31,7 +31,7 @@ One page, top to bottom: the title "Fakey", the overview section, then the patie
 
 ## Patient drawer
 
-A drawer on the right, over the page.
+A drawer on the right, over the page. Its X button and the dialogs' X buttons are labelled "Close" for screen readers.
 
 - **View:** the patient's name as the title, a status badge, every field (blank optional fields show "—"; dates as `DD-MMM-YYYY`; Date added in the viewer's time zone) and the **history**, newest first: one dated entry per save (D-051). The first reads "Added as Inquiry". Each later save lists, one line each, its status change ("Inquiry → Active") and every other field it changed with the old and new values ("Middle name: — → Ann", "Date of birth: 15-Mar-1988 → 14-Mar-1988"; "—" for an empty value). A save that changed nothing adds no entry. **Edit** and **Delete** buttons.
 - **Add / Edit:** a form with first, middle and last name, date of birth, status, street 1 and 2, city, state and ZIP. Required fields are starred.
@@ -48,6 +48,8 @@ A drawer on the right, over the page.
 - **Other failures:** a save or delete that fails for another reason shows a red toast with the error message. A patient that can't be loaded shows "Patient not found" (404) or "Couldn't load the patient" with **Retry**.
 
 ## Loading, empty and error states
+
+Text meets WCAG AA contrast (checked by the end-to-end test's axe scan). The page content is inside a `main` landmark.
 
 - **First load:** skeletons for the count, the donut and ten table rows.
 - **Paging, sorting, filtering or searching:** the current rows stay visible under a loading overlay until the new page arrives.

@@ -1,9 +1,8 @@
 /** The ten table columns, in the spec's order (spec: Patient table columns). */
-import { Badge } from '@mantine/core';
 import type { DataTableColumn } from 'mantine-datatable';
 import type { Patient } from '@fakey/shared';
 import { formatDate } from '../utils/format-date';
-import { STATUS_COLORS, STATUS_LABELS } from '../status';
+import { StatusBadge } from '../StatusBadge';
 
 /** Long unbroken text (e.g. a 100-character street) wraps instead of widening the table. */
 const wrapAnywhere = (text: string) => <span style={{ overflowWrap: 'anywhere' }}>{text}</span>;
@@ -13,11 +12,7 @@ const BASE_COLUMNS: DataTableColumn<Patient>[] = [
     accessor: 'status',
     title: 'Status',
     width: 130,
-    render: ({ status }) => (
-      <Badge color={STATUS_COLORS[status]} variant="light">
-        {STATUS_LABELS[status]}
-      </Badge>
-    ),
+    render: ({ status }) => <StatusBadge status={status} />,
   },
   { accessor: 'lastName', title: 'Last name' },
   { accessor: 'firstName', title: 'First name' },

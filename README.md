@@ -20,10 +20,8 @@ shared/      Zod schemas and inferred types (workspace)
 docs/        Specs, plans, decisions and live docs
 dataconnect/ Data Connect schema and operations
 scripts/     Seed script (workspace)
-hosting/     Placeholder page served by Hosting until the web app is built
+e2e/         The one Playwright end-to-end test (local only)
 ```
-
-`e2e/` is added in a later phase.
 
 ## Prerequisites
 
@@ -58,14 +56,32 @@ Run from the repo root:
 | `npm run lint`                   | ESLint, then a Prettier formatting check                                                                                                                               |
 | `npm run format`                 | Formats every file with Prettier                                                                                                                                       |
 | `npm run typecheck`              | `tsc --noEmit` in every workspace                                                                                                                                      |
-| `npm run build`                  | Bundles the API into `functions/dist/` (the deploy folder)                                                                                                             |
+| `npm run build`                  | Bundles the API into `functions/dist/` and builds the web app into `web/dist/` (the deploy folders)                                                                    |
 | `npm test`                       | Vitest in every workspace. `functions/` runs inside the Data Connect emulator.                                                                                         |
+| `npm run test:e2e`               | The Playwright end-to-end test with an axe accessibility scan (local only, see Testing).                                                                               |
 | `npm run dev`                    | Starts the emulators and the web app (http://localhost:5173) together. Seed the empty emulator with `npm run seed -- --small`.                                         |
 | `npm run emulators -w functions` | Builds, then starts the Data Connect and Functions emulators (project `demo-fakey`). The API is at `http://127.0.0.1:5001/demo-fakey/us-central1/api/api/v1/patients`. |
 | `npm run seed`                   | Loads 1,000 fictional patients through the API (see below)                                                                                                             |
 | `npm run deploy`                 | Builds, then `firebase deploy` of Data Connect, Functions and Hosting to production                                                                                    |
 
-Local development is documented here as later phases add it.
+## Local development
+
+```bash
+npm run dev
+```
+
+In a second terminal, once the emulators are up:
+
+```bash
+npm run seed -- --small
+```
+
+Open http://localhost:5173. The emulators start empty each time and keep nothing after they stop. Vite reloads the app on every change; API changes need `npm run dev` restarted (the function is bundled when the emulators start).
+
+## Testing
+
+- **Unit and integration:** `npm test`. `shared/` must keep 100% coverage and `functions/` 90% (enforced by Vitest thresholds); `web/` has no coverage gate (D-049).
+- **End-to-end:** `npm run test:e2e`. It reuses a running `npm run dev` or starts one, seeds the emulator with `--small` if it's empty, then adds a patient, finds them by search, changes their status and deletes them, with one axe scan (all rules, zero violations allowed) while the drawer is open. It runs locally only, not in CI (D-049). The first time, install its browser with `npx playwright install chromium`.
 
 ## Seeding
 
@@ -83,7 +99,7 @@ Deploys are manual (D-049), from a machine where `npx firebase login` has been r
 npm run deploy
 ```
 
-It builds the API bundle and deploys the Data Connect schema and connector (`schemaValidation: STRICT`, so the CLI asks before running any SQL migration), the `api` function (`us-central1`) and Hosting (`/api/**` rewritten to the function). The site is at https://finni-take-home.web.app.
+It builds the API bundle and the web app, then deploys the Data Connect schema and connector (`schemaValidation: STRICT`, so the CLI asks before running any SQL migration), the `api` function (`us-central1`) and Hosting (the web app from `web/dist/`, with `/api/**` rewritten to the function). The site is at https://finni-take-home.web.app.
 
 ## Environment variables
 

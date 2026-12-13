@@ -15,17 +15,19 @@ An npm workspaces monorepo:
 | `dataconnect/` | (not a workspace) | The Data Connect schema and operations (see `docs/live/database.md`). |
 | `web/`       | `@fakey/web`       | The React single-page app (see below). |
 | `scripts/`   | `@fakey/scripts`   | The seed script (see below). |
-| `hosting/`   | (not a workspace)  | A placeholder `index.html` served by Hosting until the web app is built. |
+| `e2e/`       | (not a workspace)  | The Playwright end-to-end test and its config (see Testing). |
 
 ## Web app (`web/`)
 
-React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/form` + `mantine-form-zod-resolver` (`zod4Resolver`) and `@mantine/dates` (`DateInput`, with dayjs) for the patient form, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
+React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme plus the contrast fixes in `src/theme.ts`, until theming), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/form` + `mantine-form-zod-resolver` (`zod4Resolver`) and `@mantine/dates` (`DateInput`, with dayjs) for the patient form, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
 
 | File | Contents |
 | ---- | -------- |
 | `index.html`, `src/main.tsx` | Entry point; imports the Mantine, charts, dates, notifications and mantine-datatable CSS. |
-| `src/providers.tsx` | `MantineProvider`, `Notifications` and `QueryClientProvider` (queries retry once, no refetch on focus). |
-| `src/App.tsx` | The page: title, overview, table and the patient drawer. |
+| `src/providers.tsx` | `MantineProvider` (with `theme.ts`), `Notifications` and `QueryClientProvider` (queries retry once, no refetch on focus). |
+| `src/theme.ts` | The minimal WCAG AA contrast fixes found by the axe scan: primary shade 8 (white on blue.6 fails), "dimmed" text as gray.7, and a label for toasts' close button. Full theming is still deferred (`docs/plans/UI-theming.md`). |
+| `src/StatusBadge.tsx` | The status badge (table and drawer): light variant in the status color, with dark text for contrast. |
+| `src/App.tsx` | The page, inside a `<main>` landmark: title, overview, table and the patient drawer. |
 | `src/api/client.ts` | Typed `fetch` client for `/api/v1` using shared's types: list, stats, get, history, create, update and delete (create and update take `confirmDuplicate`). Any failure throws `ApiRequestError` with the HTTP status (0 for network errors) and the API's error body (`null` if the response wasn't in the API's shape, e.g. the platform's HTML 400). |
 | `src/api/queries.ts` | `usePatientList` (keeps the previous page as placeholder data), `usePatientStats`, `usePatient` and `usePatientHistory`. Keys start with `['patients']`, so one invalidation after a write refetches everything; a delete removes that patient's detail and history queries instead of refetching them. |
 | `src/state/url-state.ts` | `useListQuery`: table state in the URL query string, parsed with shared's `ListQuerySchema`. Invalid or unknown parameters are dropped one by one; defaults are left out of the URL. No router: `useSyncExternalStore` over `location.search` and `popstate`. |
@@ -43,7 +45,9 @@ React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), ma
 
 **Table library:** the spec first named mantine-react-table, but its stable release needs Mantine 6 and its v2 is an unmaintained beta needing Mantine 7, so neither works with Mantine 9. mantine-datatable (9.9.2, which peers on Mantine `>=9` and React `>=19`) is used instead. It handles server-side sorting, pagination and row clicks through controlled props.
 
-**Not yet:** the web app isn't built for Hosting; `hosting/` still serves a placeholder.
+**Build:** `npm run build -w web` (`vite build`) writes `web/dist/`, which Hosting serves. One JS bundle (about 1.2 MB, 350 kB gzipped); Vite warns about its size, and code splitting hasn't been needed.
+
+**End-to-end test (`e2e/`, D-049):** `npm run test:e2e` runs `e2e/playwright.config.ts` with Playwright 1.66.0 (Chromium) and `@axe-core/playwright` 4.14.1. Its `webServer` runs `npm run dev` (or reuses a running one) and waits for `/api/v1/patients/stats` through Vite's proxy; `global-setup.ts` seeds `--small` when the database is empty. `patient-flow.spec.ts` adds a uniquely named patient, finds them by search, changes their status, deletes them, and runs one axe scan (all rules) with the drawer open after animations and toasts settle. Local only; CI doesn't run it.
 
 ## Shared package (`shared/`)
 
@@ -174,12 +178,13 @@ The full seed is about 1,400 requests and takes about 5–6 minutes. Expected st
 | Piece | Value |
 | ----- | ----- |
 | Firebase project | `finni-take-home` |
-| Site | https://finni-take-home.web.app (Hosting serves `hosting/`) |
+| Site | https://finni-take-home.web.app (Hosting serves `web/dist/`; any path that isn't a file or `/api/**` gets `index.html`) |
+| Caching | HTML `no-cache`, so a deploy shows at once; hashed files under `/assets/` are cached for a year (`immutable`). |
 | API | https://finni-take-home.web.app/api/v1/... (Hosting rewrite `/api/**` → function `api`, `us-central1`) |
 | Function | `api`, 2nd gen, Node 22, `us-central1` |
 | Data Connect | service `fakey`, `us-central1`; Cloud SQL instance `fakey-fdc`, database `fdcdb` |
 
-**Deploys are manual (D-049):** `npm run deploy` builds the function bundle and runs `firebase deploy --only dataconnect,functions,hosting`. The first deploy created the Data Connect service and the Cloud SQL instance itself (no prompts). `dataconnect.yaml` sets `schemaValidation: 'STRICT'`; when the database schema differs, the CLI shows the SQL and asks before running it (destructive changes are labelled). There are no production secrets yet.
+**Deploys are manual (D-049):** `npm run deploy` builds the function bundle and the web app and runs `firebase deploy --only dataconnect,functions,hosting`. The first deploy created the Data Connect service and the Cloud SQL instance itself (no prompts). `dataconnect.yaml` sets `schemaValidation: 'STRICT'`; when the database schema differs, the CLI shows the SQL and asks before running it (destructive changes are labelled). There are no production secrets yet.
 
 ## Tooling
 

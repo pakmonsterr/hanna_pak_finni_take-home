@@ -65,6 +65,7 @@ export function PatientTable({ onAddPatient, onOpenPatient }: PatientTableProps)
   }, SEARCH_DEBOUNCE_MS);
 
   const total = list.data?.total ?? 0;
+  const records = list.data?.data ?? [];
   const lastPage = Math.max(1, Math.ceil(total / query.pageSize));
   // A page past the end (e.g. an old link) jumps to the last page.
   const pastTheEnd = list.isSuccess && !list.isPlaceholderData && query.page > lastPage;
@@ -125,7 +126,7 @@ export function PatientTable({ onAddPatient, onOpenPatient }: PatientTableProps)
           minHeight={240}
           idAccessor="id"
           columns={COLUMNS}
-          records={list.data?.data ?? []}
+          records={records}
           fetching={list.isFetching && list.isPlaceholderData}
           sortStatus={
             query.sort ? { columnAccessor: query.sort, direction: query.order ?? 'asc' } : NO_SORT
@@ -145,24 +146,31 @@ export function PatientTable({ onAddPatient, onOpenPatient }: PatientTableProps)
             `${from}–${to} of ${totalRecords.toLocaleString('en-US')}`
           }
           onRowClick={({ record }) => onOpenPatient(record.id)}
+          // The library keeps its empty state in the page (only faded out) when there are
+          // rows, so it's rendered only when there are none: otherwise its hidden button
+          // could still be reached with Tab and read by screen readers.
           emptyState={
-            <Stack align="center" gap="xs" style={{ pointerEvents: 'auto' }}>
-              {filtered ? (
-                <>
-                  <Text fw={500}>No patients match</Text>
-                  <Button variant="light" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Text fw={500}>No patients yet</Text>
-                  <Button variant="light" onClick={onAddPatient}>
-                    Add patient
-                  </Button>
-                </>
-              )}
-            </Stack>
+            records.length > 0 ? (
+              <span />
+            ) : (
+              <Stack align="center" gap="xs" style={{ pointerEvents: 'auto' }}>
+                {filtered ? (
+                  <>
+                    <Text fw={500}>No patients match</Text>
+                    <Button variant="light" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Text fw={500}>No patients yet</Text>
+                    <Button variant="light" onClick={onAddPatient}>
+                      Add patient
+                    </Button>
+                  </>
+                )}
+              </Stack>
+            )
           }
         />
       )}

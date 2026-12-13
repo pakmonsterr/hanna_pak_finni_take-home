@@ -153,6 +153,7 @@ export function PatientDrawer({ target, onTargetChange }: PatientDrawerProps) {
         position="right"
         size="lg"
         title={title}
+        closeButtonProps={{ 'aria-label': 'Close' }}
       >
         {body}
       </Drawer>
@@ -161,6 +162,7 @@ export function PatientDrawer({ target, onTargetChange }: PatientDrawerProps) {
         opened={pendingLeave !== null}
         onClose={() => setPendingLeave(null)}
         title="Discard unsaved changes?"
+        closeButtonProps={{ 'aria-label': 'Close' }}
         zIndex={MODAL_Z}
         centered
       >
@@ -178,6 +180,7 @@ export function PatientDrawer({ target, onTargetChange }: PatientDrawerProps) {
         opened={confirmDelete}
         onClose={() => setConfirmDelete(false)}
         title={`Delete ${deleteName}?`}
+        closeButtonProps={{ 'aria-label': 'Close' }}
         zIndex={MODAL_Z}
         centered
       >
