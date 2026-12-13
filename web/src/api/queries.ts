@@ -21,3 +21,21 @@ export function usePatientStats() {
     queryFn: ({ signal }) => api.getStats(signal),
   });
 }
+
+export const patientKey = (id: string) => [...PATIENTS_KEY, 'detail', id] as const;
+
+export function usePatient(id: string | null) {
+  return useQuery({
+    queryKey: patientKey(id ?? ''),
+    queryFn: ({ signal }) => api.getPatient(id ?? '', signal),
+    enabled: id !== null,
+  });
+}
+
+export function usePatientHistory(id: string | null) {
+  return useQuery({
+    queryKey: [...PATIENTS_KEY, 'history', id ?? ''],
+    queryFn: ({ signal }) => api.getHistory(id ?? '', signal),
+    enabled: id !== null,
+  });
+}

@@ -19,7 +19,7 @@ The agent updates this table at the end of every phase.
 | 2 | Backend: database and REST API (Parts 2a–2b) | Done | ef3e72b |
 | 3 | Seed data and backend deploy (Parts 3a–3b) | Done | 1156f78 |
 | 4 | Frontend: shell, overview and table (Parts 4a–4c) | Done | 8b6a349 |
-| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Not started | |
+| 5 | Patient drawer, end-to-end test and release (Parts 5a–5b) | Blocked (waiting on human): Part 5a human check | |
 
 Statuses: `Not started`, `In progress`, `Blocked (waiting on human)`, `Done`. For a phase in progress, note which part it's on (e.g. `In progress (Part 2b)`).
 
@@ -600,4 +600,15 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Dev:** `npm run dev` starts the Data Connect + Functions emulators and Vite (http://localhost:5173), which proxies `/api` to `http://127.0.0.1:5001/demo-fakey/us-central1/api`. The emulator starts empty: run `npm run seed -- --small` (about 15 s) or the full seed.
 - **Not built yet:** the drawer is a stub (`App.tsx`) that opens on row click and **Add patient**; Part 5a replaces it. The web app isn't built for Hosting yet (`hosting/` is still the placeholder); Part 5b adds `vite build` and points Hosting at it.
 - **Browser check (agent, emulator with `--small` seed):** title/overview/table render with no console errors; name and address search, Clear filters, status filter, donut slice click (page reset), tri-state sort, page sizes, back button, refresh, invalid-URL fallback, page past the end, row click, and the error toast with Retry all behaved as specified.
+
+### Phase 5, Part 5a (2026-12-12)
+
+- **Versions (exact pins), `web/`:** `@mantine/form` 9.9.1, `@mantine/dates` 9.9.1 (peer `dayjs >=1`), `dayjs` 1.11.23, `mantine-form-zod-resolver` 1.3.0, `zod` 4.6.7 (same as `shared/`; the resolver imports `zod/v4/core`). `@mantine/modals` isn't used; the two dialogs are plain `Modal`s.
+- **Resolver:** `zod4Resolver(schema, { errorPriority: 'first' })` so each input shows the first message, as the API does. Without it the last issue per path wins. `@mantine/form` 9 also ships its own `schemaResolver`; not used, to follow the plan.
+- **Form values must be a `type`, not an `interface`:** the resolver's validate function takes `Record<string, unknown>`, which interfaces don't satisfy.
+- **`DateInput` (Mantine 9):** values are `YYYY-MM-DD` strings. `valueFormat` takes our `formatDate` function; with a function, typed text is parsed only by `dateParser` (`web/src/utils/parse-date.ts`). Typed dates outside `minDate`/`maxDate` are ignored (not set) and revert on blur (`fixOnBlur`).
+- **Select:** state uses `searchable`, `selectFirstOptionOnChange` and `autoSelectOnBlur`. In jsdom, Mantine's options have no accessible name, so tests find them with `findByText(…, { selector: '[role=option], [role=option] *' })`; the inputs have role `combobox`.
+- **Modals over the drawer:** both default to z-index 200; the dialogs use 300. The drawer's `closeOnEscape` is off while a dialog is open.
+- **Delete:** the deleted patient's detail and history queries are removed, not refetched (they would 404).
+- **Browser check (agent, emulator with `--small` seed):** view + history, edit status (history row added), inline errors on empty Save, typed `12-Jul-1987`, state search, exact duplicate refused, possible duplicate + Save anyway, discard dialog (Cancel and X), delete confirm with toast and count drop. The browser pane's synthetic Escape key doesn't reach the page; Escape was checked with a dispatched `keydown` instead.
 

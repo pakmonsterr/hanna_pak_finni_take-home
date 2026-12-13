@@ -19,25 +19,27 @@ An npm workspaces monorepo:
 
 ## Web app (`web/`)
 
-React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
+React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/form` + `mantine-form-zod-resolver` (`zod4Resolver`) and `@mantine/dates` (`DateInput`, with dayjs) for the patient form, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
 
 | File | Contents |
 | ---- | -------- |
-| `index.html`, `src/main.tsx` | Entry point; imports the Mantine, charts, notifications and mantine-datatable CSS. |
+| `index.html`, `src/main.tsx` | Entry point; imports the Mantine, charts, dates, notifications and mantine-datatable CSS. |
 | `src/providers.tsx` | `MantineProvider`, `Notifications` and `QueryClientProvider` (queries retry once, no refetch on focus). |
-| `src/App.tsx` | The page: title, overview, table, and a stub drawer (Part 5a). |
-| `src/api/client.ts` | Typed `fetch` client for `/api/v1` using shared's types. Any failure throws `ApiRequestError` with the HTTP status (0 for network errors) and the API's error body (`null` if the response wasn't in the API's shape, e.g. the platform's HTML 400). |
-| `src/api/queries.ts` | `usePatientList` (keeps the previous page as placeholder data) and `usePatientStats`. Keys start with `['patients']`, so one invalidation refetches both. |
+| `src/App.tsx` | The page: title, overview, table and the patient drawer. |
+| `src/api/client.ts` | Typed `fetch` client for `/api/v1` using shared's types: list, stats, get, history, create, update and delete (create and update take `confirmDuplicate`). Any failure throws `ApiRequestError` with the HTTP status (0 for network errors) and the API's error body (`null` if the response wasn't in the API's shape, e.g. the platform's HTML 400). |
+| `src/api/queries.ts` | `usePatientList` (keeps the previous page as placeholder data), `usePatientStats`, `usePatient` and `usePatientHistory`. Keys start with `['patients']`, so one invalidation after a write refetches everything; a delete removes that patient's detail and history queries instead of refetching them. |
 | `src/state/url-state.ts` | `useListQuery`: table state in the URL query string, parsed with shared's `ListQuerySchema`. Invalid or unknown parameters are dropped one by one; defaults are left out of the URL. No router: `useSyncExternalStore` over `location.search` and `popstate`. |
 | `src/utils/format-date.ts` | `DD-MMM-YYYY`. Calendar dates are read from their text (never shifted by time zone); timestamps use the viewer's local date. |
 | `src/utils/use-error-toast.tsx` | A persistent error toast with Retry while a query fails. |
 | `src/status.ts` | Status labels and the status → color map shared by the donut and badges. |
 | `src/overview/Overview.tsx` | Patient Count and the donut with a clickable legend. |
+| `src/utils/parse-date.ts` | Parses typed dates of birth (`DD-MMM-YYYY` or `YYYY-MM-DD`) into `YYYY-MM-DD`, rejecting impossible dates. |
+| `src/drawer/` | `PatientDrawer` (modes, discard and delete dialogs), `PatientDetails` (view + history), `PatientForm` (create/edit, duplicate and conflict handling), `form-values.ts` (form ↔ API bodies; PATCH sends only changed fields + `version`). |
 | `src/table/` | `PatientTable` (toolbar + mantine-datatable), `columns.tsx` (the ten columns), `sort.ts` (`nextSort`, the tri-state cycle). |
 
 **Local:** `npm run dev` (root) runs the emulators (`npm run emulators -w functions`) and Vite together with `concurrently`. Vite serves http://localhost:5173 and proxies `/api` to the Functions emulator (`/demo-fakey/us-central1/api` + the path), so the app calls the same `/api/v1/...` paths as behind Hosting. The emulator starts empty; seed it with `npm run seed -- --small` or `npm run seed`.
 
-**Tests:** Vitest with jsdom and Testing Library (`web/test/setup.ts` stubs `matchMedia`, `ResizeObserver` and `scrollTo`, and the config sets `TZ=America/Los_Angeles` so date tests catch time-zone shifts). They cover the API client, URL state, date formatting, the overview and the table. There's no coverage gate for `web/` (D-049).
+**Tests:** Vitest with jsdom and Testing Library (`web/test/setup.ts` stubs `matchMedia`, `ResizeObserver` and `scrollTo`, and the config sets `TZ=America/Los_Angeles` so date tests catch time-zone shifts). They cover the API client, URL state, date formatting and parsing, the overview, the table and the drawer. There's no coverage gate for `web/` (D-049).
 
 **Table library:** the spec first named mantine-react-table, but its stable release needs Mantine 6 and its v2 is an unmaintained beta needing Mantine 7, so neither works with Mantine 9. mantine-datatable (9.9.2, which peers on Mantine `>=9` and React `>=19`) is used instead. It handles server-side sorting, pagination and row clicks through controlled props.
 

@@ -3,7 +3,16 @@
  * `ApiRequestError`, carrying the API's `{ error: { code, message, fields?, matches? } }`
  * body when the response had one.
  */
-import type { ApiErrorBody, ListQuery, PatientListResponse, PatientStats } from '@fakey/shared';
+import type {
+  ApiErrorBody,
+  ListQuery,
+  Patient,
+  PatientCreateInput,
+  PatientListResponse,
+  PatientStats,
+  PatientUpdateInput,
+  StatusHistoryResponse,
+} from '@fakey/shared';
 import { DEFAULT_PAGE_SIZE, ERROR_CODES } from '@fakey/shared';
 
 export const API_BASE = '/api/v1';
@@ -76,9 +85,35 @@ export function listQueryString(query: ListQuery): string {
   return text === '' ? '' : `?${text}`;
 }
 
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+/** `?confirmDuplicate=true` overrides a `POSSIBLE_DUPLICATE` warning (D-038). */
+const confirmQuery = (confirmDuplicate: boolean) =>
+  confirmDuplicate ? '?confirmDuplicate=true' : '';
+
 export const api = {
   listPatients: (query: ListQuery, signal?: AbortSignal) =>
     request<PatientListResponse>(`/patients${listQueryString(query)}`, signal ? { signal } : {}),
   getStats: (signal?: AbortSignal) =>
     request<PatientStats>('/patients/stats', signal ? { signal } : {}),
+  getPatient: (id: string, signal?: AbortSignal) =>
+    request<Patient>(`/patients/${encodeURIComponent(id)}`, signal ? { signal } : {}),
+  getHistory: (id: string, signal?: AbortSignal) =>
+    request<StatusHistoryResponse>(
+      `/patients/${encodeURIComponent(id)}/history`,
+      signal ? { signal } : {},
+    ),
+  createPatient: (body: PatientCreateInput, confirmDuplicate = false) =>
+    request<Patient>(`/patients${confirmQuery(confirmDuplicate)}`, json('POST', body)),
+  updatePatient: (id: string, body: PatientUpdateInput, confirmDuplicate = false) =>
+    request<Patient>(
+      `/patients/${encodeURIComponent(id)}${confirmQuery(confirmDuplicate)}`,
+      json('PATCH', body),
+    ),
+  deletePatient: (id: string) =>
+    request<void>(`/patients/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

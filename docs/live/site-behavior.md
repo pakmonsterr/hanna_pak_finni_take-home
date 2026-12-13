@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-12_
 
-What the site does today, as built. The patient drawer (view, add, edit, delete) is a stub until Phase 5.
+What the site does today, as built.
 
 ## Page
 
@@ -25,9 +25,27 @@ One page, top to bottom: the title "Fakey", the overview section, then the patie
 - **Search:** sent about 300 ms after typing stops. Names mode matches first, middle or last name; Address mode matches street 1, street 2, city, state or ZIP. Capped at 100 characters.
 - **Sorting:** every column header sorts. Clicking cycles ascending → descending → off; clicking another column starts it ascending. Off is the default order, newest added first.
 - **Pagination:** "from–to of total", a page-size menu (25, 50, 100; default 25) and page buttons. Changing the search, search mode, status, sort or page size goes back to page 1.
-- **Clicking a row** opens the drawer (a stub showing the patient's ID). **Add patient** opens it with the title "Add patient".
+- **Clicking a row** opens the patient drawer in view mode. **Add patient** opens it with an empty form.
 
 **State in the URL:** search, searchMode, status, sort, order, page and pageSize live in the query string (defaults are left out), e.g. `?search=mit&status=ACTIVE&sort=lastName&order=asc&page=2`. Refreshing keeps the table as it was, links can be shared, and back/forward step through changes (each typed search replaces the current entry instead of adding one). An invalid or unknown parameter is ignored and falls back to its default; a page past the end jumps to the last page.
+
+## Patient drawer
+
+A drawer on the right, over the page.
+
+- **View:** the patient's name as the title, a status badge, every field (blank optional fields show "—"; dates as `DD-MMM-YYYY`; Date added in the viewer's time zone) and the **status history**, newest first: "Added as Inquiry" for the first entry, then "Inquiry → Active" for each change, each with its date. **Edit** and **Delete** buttons.
+- **Add / Edit:** a form with first, middle and last name, date of birth, status, street 1 and 2, city, state and ZIP. Required fields are starred.
+  - Validated with the shared Zod schemas (with "today" in the browser's time zone). Errors show under each input when it loses focus and on Save. Errors the API returns for fields (`fields`) show on the matching inputs.
+  - **Date of birth:** type `DD-MMM-YYYY` (e.g. `14-Mar-1988`, any letter case; `YYYY-MM-DD` also works) or pick from a calendar that opens at the decade view. Only 01-Jan-1900 through today can be picked or typed; anything else typed is not accepted and reverts when the input loses focus.
+  - **State:** a searchable dropdown of the 56 codes; typing filters the list and highlights the first match, and Enter or leaving the field picks it.
+  - **Status:** a dropdown of the four statuses (no default on Add).
+  - **Save** is disabled with a spinner while saving. Add sends every field (`POST`); Edit sends only the fields that changed plus the `version` the edit started from (`PATCH`). An edit with no changes just goes back to view mode.
+  - On success: a "Patient saved" toast, the drawer shows the saved patient (with its refreshed history), and the table and overview refetch.
+- **Duplicates:** `POSSIBLE_DUPLICATE` shows "A patient with this name and date of birth already exists at a different address", the matches (name, date of birth, address), and **Save anyway** (resends with `?confirmDuplicate=true`) and **Cancel**. `DUPLICATE_PATIENT` shows "This patient already exists" with the match, and nothing is saved.
+- **Edit conflict:** `EDIT_CONFLICT` shows "This patient was changed by someone else" with **Reload**, which loads the latest version into the form (discarding the unsaved edits). Save is disabled until then.
+- **Unsaved changes:** closing the drawer (X, Escape or clicking outside) or pressing Cancel with unsaved changes asks "Discard unsaved changes?" with **Keep editing** and **Discard**. Cancel on Edit returns to view mode; on Add it closes the drawer.
+- **Delete:** a dialog "Delete Jane Smith?" (first and last name) with **Cancel** and **Delete**. Deleting soft-deletes the patient, shows "Patient deleted", closes the drawer, and the table and overview refetch.
+- **Other failures:** a save or delete that fails for another reason shows a red toast with the error message. A patient that can't be loaded shows "Patient not found" (404) or "Couldn't load the patient" with **Retry**.
 
 ## Loading, empty and error states
 
