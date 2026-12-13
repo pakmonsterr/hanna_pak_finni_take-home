@@ -10,7 +10,7 @@ One page, top to bottom: the title "Fakey", the overview section, then the patie
 
 ## Overview
 
-- **Patient Count:** the number of non-deleted patients (`GET /patients/stats`), in the heading font at 30px.
+- **Patient Count:** the number of non-deleted patients (`GET /patients/stats`), in the heading font at 40px.
 - **Breakdown:** a donut with one slice per status (Inquiry, Onboarding, Active, Churned) and a legend showing each status's count. Hovering a slice shows its count.
 - Clicking a slice, or a legend entry, sets the table's status filter to that status and goes back to page 1. Other table state (search, sort, page size) is kept.
 - The overview always counts all non-deleted patients; table search and filters don't change it.

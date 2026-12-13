@@ -34,7 +34,7 @@ export function Overview() {
         {stats.data ? (
           <Text
             ff="heading"
-            fz={30}
+            fz={40}
             fw={600}
             lh={1.2}
             style={{ fontVariantNumeric: TABULAR_NUMS }}
@@ -43,7 +43,7 @@ export function Overview() {
             {stats.data.total.toLocaleString('en-US')}
           </Text>
         ) : (
-          <Skeleton height={36} width={120} mt="xs" />
+          <Skeleton height={48} width={120} mt="xs" />
         )}
       </Card>
       <Card withBorder padding="lg">

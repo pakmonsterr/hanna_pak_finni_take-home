@@ -31,7 +31,7 @@ Approachable but professional. A warm off-white page, with white cards and table
   | Text | Size |
   |---|---|
   | Title ("Fakey", `h1`) | 30px |
-  | Patient Count | 30px |
+  | Patient Count | 40px |
   | Drawer title, section headings (`h2`, `h3`) | 20px |
   | Body and table text (Mantine `sm` and `md`) | 14px |
   | Small labels, field errors, badges (`xs`) | 12px |
