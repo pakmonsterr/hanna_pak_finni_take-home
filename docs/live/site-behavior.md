@@ -33,7 +33,7 @@ One page, top to bottom: the title "Fakey", the overview section, then the patie
 
 A drawer on the right, over the page.
 
-- **View:** the patient's name as the title, a status badge, every field (blank optional fields show "—"; dates as `DD-MMM-YYYY`; Date added in the viewer's time zone) and the **status history**, newest first: "Added as Inquiry" for the first entry, then "Inquiry → Active" for each change, each with its date. **Edit** and **Delete** buttons.
+- **View:** the patient's name as the title, a status badge, every field (blank optional fields show "—"; dates as `DD-MMM-YYYY`; Date added in the viewer's time zone) and the **history**, newest first: one dated entry per save (D-051). The first reads "Added as Inquiry". Each later save lists, one line each, its status change ("Inquiry → Active") and every other field it changed with the old and new values ("Middle name: — → Ann", "Date of birth: 15-Mar-1988 → 14-Mar-1988"; "—" for an empty value). A save that changed nothing adds no entry. **Edit** and **Delete** buttons.
 - **Add / Edit:** a form with first, middle and last name, date of birth, status, street 1 and 2, city, state and ZIP. Required fields are starred.
   - Validated with the shared Zod schemas (with "today" in the browser's time zone). Errors show under each input when it loses focus and on Save. Errors the API returns for fields (`fields`) show on the matching inputs.
   - **Date of birth:** type `DD-MMM-YYYY` (e.g. `14-Mar-1988`, any letter case; `YYYY-MM-DD` also works) or pick from a calendar that opens at the decade view. Only 01-Jan-1900 through today can be picked or typed; anything else typed is not accepted and reverts when the input loses focus.

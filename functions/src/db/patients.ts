@@ -5,15 +5,18 @@
  */
 import {
   dedupeKey,
+  HISTORY_FIELDS,
   PATIENT_STATUSES,
+  type FieldChange,
+  type HistoryField,
   type ListQuery,
   type Patient,
   type PatientCreate,
   type PatientStats,
   type PatientStatus,
   type SortableColumn,
+  type PatientHistoryEntry,
   type StateCode,
-  type StatusHistoryEntry,
 } from '@fakey/shared';
 import { runMutation, runQuery } from './client';
 import { translateWriteError } from './errors';
@@ -115,13 +118,52 @@ export async function findPatientsByDateOfBirth(dateOfBirth: string): Promise<Pa
   return patients.map(toPatient);
 }
 
-/** A patient's status history, newest first. */
-export async function getStatusHistory(patientId: string): Promise<StatusHistoryEntry[]> {
-  const { patientStatusHistories } = await runQuery<
-    { patientStatusHistories: StatusHistoryEntry[] },
+interface StatusRow {
+  fromStatus: PatientStatus | null;
+  toStatus: PatientStatus;
+  changedAt: string;
+}
+
+interface FieldChangeRow {
+  field: HistoryField;
+  fromValue: string | null;
+  toValue: string | null;
+  changedAt: string;
+}
+
+const fieldOrder = (change: FieldChange) => HISTORY_FIELDS.indexOf(change.field);
+
+/**
+ * A patient's history, newest first: one entry per save (D-051). A save's
+ * status row and field-change rows share its `changedAt` (the request time),
+ * which is how they're grouped.
+ */
+export async function getPatientHistory(patientId: string): Promise<PatientHistoryEntry[]> {
+  const { patientStatusHistories, patientFieldChanges } = await runQuery<
+    { patientStatusHistories: StatusRow[]; patientFieldChanges: FieldChangeRow[] },
     { patientId: string }
-  >('GetStatusHistory', { patientId });
-  return patientStatusHistories.map((entry) => ({ ...entry, id: formatUuid(entry.id) }));
+  >('GetPatientHistory', { patientId });
+
+  const entries = new Map<string, PatientHistoryEntry>();
+  const entryAt = (changedAt: string) => {
+    let entry = entries.get(changedAt);
+    if (entry === undefined) {
+      entry = { changedAt, status: null, changes: [] };
+      entries.set(changedAt, entry);
+    }
+    return entry;
+  };
+  for (const row of patientStatusHistories) {
+    entryAt(row.changedAt).status = { from: row.fromStatus, to: row.toStatus };
+  }
+  for (const row of patientFieldChanges) {
+    entryAt(row.changedAt).changes.push({ field: row.field, from: row.fromValue, to: row.toValue });
+  }
+  const result = [...entries.values()];
+  for (const entry of result) entry.changes.sort((x, y) => fieldOrder(x) - fieldOrder(y));
+  return result.sort((x, y) =>
+    x.changedAt < y.changedAt ? 1 : x.changedAt > y.changedAt ? -1 : 0,
+  );
 }
 
 /**
@@ -142,23 +184,34 @@ export async function createPatient(fields: PatientFields): Promise<string> {
 }
 
 /**
- * Replaces a patient's editable fields if it still has `version` (D-040), and
- * writes a history row when the status changes from `fromStatus`. Throws
- * `EditConflictError` on a stale version (or if the patient was deleted) and
- * `DuplicateKeyError` on a `dedupeKey` clash. Nothing is saved in either case.
+ * Replaces a patient's editable fields with `next` if it still has `version`
+ * (D-040). In the same transaction it writes a status history row if the
+ * status changed, and a field-change row for every other field that changed
+ * (D-051). Throws `EditConflictError` on a stale version (or if the patient was
+ * deleted) and `DuplicateKeyError` on a `dedupeKey` clash. Nothing is saved in
+ * either case.
  */
 export async function updatePatient(
   id: string,
   version: number,
-  fromStatus: PatientStatus,
-  fields: PatientFields,
+  current: PatientFields,
+  next: PatientFields,
 ): Promise<void> {
-  const variables = { id, version, ...fields, dedupeKey: dedupeKey(fields) };
+  const changes = HISTORY_FIELDS.filter((field) => next[field] !== current[field]).map((field) => ({
+    patientId: id,
+    field,
+    fromValue: current[field],
+    toValue: next[field],
+  }));
+  const variables = { id, version, ...next, dedupeKey: dedupeKey(next), changes };
   try {
-    if (fields.status === fromStatus) {
+    if (next.status === current.status) {
       await runMutation('UpdatePatient', variables);
     } else {
-      await runMutation('UpdatePatientWithStatusChange', { ...variables, fromStatus });
+      await runMutation('UpdatePatientWithStatusChange', {
+        ...variables,
+        fromStatus: current.status,
+      });
     }
   } catch (error) {
     translateWriteError(error);

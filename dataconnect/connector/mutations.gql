@@ -39,7 +39,9 @@ mutation CreatePatient(
 # Replaces every editable field, but only if the patient is not deleted and
 # still has the version the edit started from (D-040). The check and the update
 # are one statement; if no row matched, @check aborts with EDIT_CONFLICT.
-# Used when the status is unchanged, so no history row is written.
+# $changes holds one row per other field that changed (D-051), written in the
+# same transaction; it may be empty. Used when the status is unchanged, so no
+# status history row is written.
 mutation UpdatePatient(
   $id: UUID!
   $version: Int!
@@ -54,6 +56,7 @@ mutation UpdatePatient(
   $state: String!
   $zip: String!
   $dedupeKey: String!
+  $changes: [PatientFieldChange_Data!]!
 ) @auth(level: NO_ACCESS) @transaction {
   patient_updateMany(
     where: { id: { eq: $id }, version: { eq: $version }, deletedAt: { isNull: true } }
@@ -73,10 +76,11 @@ mutation UpdatePatient(
       updatedAt_expr: "request.time"
     }
   ) @check(expr: "this == 1", message: "EDIT_CONFLICT")
+  patientFieldChange_insertMany(data: $changes)
 }
 
-# The same update when the status changes: also writes a history row, in the
-# same transaction. The version check guarantees $fromStatus is still current.
+# The same update when the status changes: also writes a status history row,
+# in the same transaction. The version check guarantees $fromStatus is still current.
 mutation UpdatePatientWithStatusChange(
   $id: UUID!
   $version: Int!
@@ -92,6 +96,7 @@ mutation UpdatePatientWithStatusChange(
   $state: String!
   $zip: String!
   $dedupeKey: String!
+  $changes: [PatientFieldChange_Data!]!
 ) @auth(level: NO_ACCESS) @transaction {
   patient_updateMany(
     where: { id: { eq: $id }, version: { eq: $version }, deletedAt: { isNull: true } }
@@ -112,6 +117,7 @@ mutation UpdatePatientWithStatusChange(
     }
   ) @check(expr: "this == 1", message: "EDIT_CONFLICT")
   patientStatusHistory_insert(data: { patientId: $id, fromStatus: $fromStatus, toStatus: $status })
+  patientFieldChange_insertMany(data: $changes)
 }
 
 # Soft delete: sets deletedAt and clears dedupeKey so the same person can be

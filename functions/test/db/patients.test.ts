@@ -12,7 +12,7 @@ import {
   findPatientsByDateOfBirth,
   getPatient,
   getStats,
-  getStatusHistory,
+  getPatientHistory,
   listPatients,
   softDeletePatient,
   updatePatient,
@@ -93,10 +93,10 @@ describe('create and get', () => {
 
   it('writes the initial status history row', async () => {
     const patient = await create({ status: 'ACTIVE' });
-    const history = await getStatusHistory(patient.id);
-    expect(history).toHaveLength(1);
-    expect(history[0]).toMatchObject({ fromStatus: null, toStatus: 'ACTIVE' });
-    expect(isUuid(history[0]!.id)).toBe(true);
+    const history = await getPatientHistory(patient.id);
+    expect(history).toEqual([
+      { changedAt: patient.createdAt, status: { from: null, to: 'ACTIVE' }, changes: [] },
+    ]);
   });
 
   it('stores SQL-shaped names unchanged', async () => {
@@ -138,7 +138,7 @@ describe('dedupeKey (D-039)', () => {
     expect((await listPatients(query())).total).toBe(1);
     // The failed create's history row was rolled back with it.
     const [winner] = (await listPatients(query())).data;
-    expect(await getStatusHistory(winner!.id)).toHaveLength(1);
+    expect(await getPatientHistory(winner!.id)).toHaveLength(1);
   });
 
   it('lets a deleted patient be added again', async () => {
@@ -152,7 +152,7 @@ describe('dedupeKey (D-039)', () => {
     const a = await create({ firstName: 'Ann', lastName: 'Smith' });
     const b = await create({ firstName: 'Bea', lastName: 'Smith' });
     await expect(
-      updatePatient(b.id, b.version, b.status, { ...fieldsOf(a), middleName: 'X' }),
+      updatePatient(b.id, b.version, fieldsOf(b), { ...fieldsOf(a), middleName: 'X' }),
     ).rejects.toBeInstanceOf(DuplicateKeyError);
     expect(await getPatient(b.id)).toEqual(b);
   });
@@ -162,7 +162,7 @@ describe('update (D-040)', () => {
   it('replaces the fields, bumps version and updatedAt, keeps createdAt', async () => {
     const patient = await create();
     const next = { ...fieldsOf(patient), firstName: 'Janet', middleName: 'Q', street2: 'Unit 2' };
-    await updatePatient(patient.id, 1, patient.status, next);
+    await updatePatient(patient.id, 1, fieldsOf(patient), next);
 
     const updated = await getPatient(patient.id);
     expect(updated).toMatchObject({ ...next, version: 2, createdAt: patient.createdAt });
@@ -171,7 +171,7 @@ describe('update (D-040)', () => {
 
   it('clears optional fields set to null', async () => {
     const patient = await create({ middleName: 'Q', street2: 'Unit 2' });
-    await updatePatient(patient.id, 1, patient.status, {
+    await updatePatient(patient.id, 1, fieldsOf(patient), {
       ...fieldsOf(patient),
       middleName: null,
       street2: null,
@@ -182,71 +182,114 @@ describe('update (D-040)', () => {
   it('goes up by 1 on each update', async () => {
     const patient = await create();
     for (let version = 1; version <= 3; version += 1) {
-      await updatePatient(patient.id, version, patient.status, {
-        ...fieldsOf(patient),
+      const current = await getPatient(patient.id);
+      await updatePatient(patient.id, version, fieldsOf(current!), {
+        ...fieldsOf(current!),
         city: `City${'x'.repeat(version)}`,
       });
     }
     expect((await getPatient(patient.id))?.version).toBe(4);
   });
 
-  it('writes a history row only when the status changes', async () => {
+  it('writes a status history row only when the status changes', async () => {
     const patient = await create({ status: 'INQUIRY' });
-    await updatePatient(patient.id, 1, 'INQUIRY', { ...fieldsOf(patient), city: 'Peoria' });
-    expect(await getStatusHistory(patient.id)).toHaveLength(1);
+    const step = async (version: number, change: Partial<PatientFields>) => {
+      const current = fieldsOf((await getPatient(patient.id))!);
+      await updatePatient(patient.id, version, current, { ...current, ...change });
+    };
+    await step(1, { city: 'Peoria' });
+    await step(2, { status: 'ACTIVE' });
+    await step(3, { status: 'CHURNED' });
+    await step(4, { status: 'ACTIVE' });
 
-    await updatePatient(patient.id, 2, 'INQUIRY', { ...fieldsOf(patient), status: 'ACTIVE' });
-    await updatePatient(patient.id, 3, 'ACTIVE', { ...fieldsOf(patient), status: 'CHURNED' });
-    await updatePatient(patient.id, 4, 'CHURNED', { ...fieldsOf(patient), status: 'ACTIVE' });
-
-    const history = await getStatusHistory(patient.id);
-    expect(history.map((h) => [h.fromStatus, h.toStatus])).toEqual([
+    const history = await getPatientHistory(patient.id);
+    expect(history.map((h) => h.status && [h.status.from, h.status.to])).toEqual([
       ['CHURNED', 'ACTIVE'],
       ['ACTIVE', 'CHURNED'],
       ['INQUIRY', 'ACTIVE'],
+      null,
       [null, 'INQUIRY'],
     ]);
-    const times = history.map((h) => Date.parse(h.changedAt));
-    expect([...times].sort((a, b) => b - a)).toEqual(times);
+  });
+
+  it('logs every other changed field, old and new, as one entry per save (D-051)', async () => {
+    const patient = await create({ status: 'INQUIRY', middleName: null, city: 'Austin' });
+    await updatePatient(patient.id, 1, fieldsOf(patient), {
+      ...fieldsOf(patient),
+      zip: '73301',
+      city: 'Dallas',
+      middleName: 'Ann',
+      dateOfBirth: '1990-02-03',
+      status: 'ACTIVE',
+    });
+    const updated = (await getPatient(patient.id))!;
+
+    const [latest, first] = await getPatientHistory(patient.id);
+    expect(latest).toEqual({
+      changedAt: updated.updatedAt,
+      status: { from: 'INQUIRY', to: 'ACTIVE' },
+      changes: [
+        { field: 'middleName', from: null, to: 'Ann' },
+        { field: 'dateOfBirth', from: patient.dateOfBirth, to: '1990-02-03' },
+        { field: 'city', from: 'Austin', to: 'Dallas' },
+        { field: 'zip', from: patient.zip, to: '73301' },
+      ],
+    });
+    expect(first?.status).toEqual({ from: null, to: 'INQUIRY' });
+
+    // Clearing an optional field logs it, and a save that changes nothing logs nothing.
+    await updatePatient(patient.id, 2, fieldsOf(updated), {
+      ...fieldsOf(updated),
+      middleName: null,
+    });
+    const cleared = (await getPatient(patient.id))!;
+    await updatePatient(patient.id, 3, fieldsOf(cleared), fieldsOf(cleared));
+    const history = await getPatientHistory(patient.id);
+    expect(history).toHaveLength(3);
+    expect(history[0]).toEqual({
+      changedAt: cleared.updatedAt,
+      status: null,
+      changes: [{ field: 'middleName', from: 'Ann', to: null }],
+    });
   });
 
   it('rejects a stale version and changes nothing', async () => {
     const patient = await create();
-    await updatePatient(patient.id, 1, patient.status, { ...fieldsOf(patient), city: 'Peoria' });
+    await updatePatient(patient.id, 1, fieldsOf(patient), { ...fieldsOf(patient), city: 'Peoria' });
     const current = await getPatient(patient.id);
 
     await expect(
-      updatePatient(patient.id, 1, patient.status, { ...fieldsOf(patient), status: 'ACTIVE' }),
+      updatePatient(patient.id, 1, fieldsOf(patient), { ...fieldsOf(patient), status: 'ACTIVE' }),
     ).rejects.toBeInstanceOf(EditConflictError);
     expect(await getPatient(patient.id)).toEqual(current);
-    expect(await getStatusHistory(patient.id)).toHaveLength(1);
+    expect(await getPatientHistory(patient.id)).toHaveLength(2);
   });
 
   it('lets exactly one of two simultaneous edits with the same version succeed', async () => {
     const patient = await create({ status: 'INQUIRY' });
     const results = await Promise.allSettled([
-      updatePatient(patient.id, 1, 'INQUIRY', { ...fieldsOf(patient), status: 'ACTIVE' }),
-      updatePatient(patient.id, 1, 'INQUIRY', { ...fieldsOf(patient), status: 'CHURNED' }),
+      updatePatient(patient.id, 1, fieldsOf(patient), { ...fieldsOf(patient), status: 'ACTIVE' }),
+      updatePatient(patient.id, 1, fieldsOf(patient), { ...fieldsOf(patient), status: 'CHURNED' }),
     ]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(results.find((r) => r.status === 'rejected')?.reason).toBeInstanceOf(EditConflictError);
     expect((await getPatient(patient.id))?.version).toBe(2);
-    expect(await getStatusHistory(patient.id)).toHaveLength(2);
+    expect(await getPatientHistory(patient.id)).toHaveLength(2);
   });
 
   it('rejects an update to a deleted patient', async () => {
     const patient = await create();
     await softDeletePatient(patient.id);
     await expect(
-      updatePatient(patient.id, 2, patient.status, fieldsOf(patient)),
+      updatePatient(patient.id, 2, fieldsOf(patient), fieldsOf(patient)),
     ).rejects.toBeInstanceOf(EditConflictError);
   });
 
   it('passes unexpected database errors through', async () => {
     const patient = await create();
-    await expect(updatePatient('not-a-uuid', 1, patient.status, fieldsOf(patient))).rejects.toThrow(
-      /invalid UUID/i,
-    );
+    await expect(
+      updatePatient('not-a-uuid', 1, fieldsOf(patient), fieldsOf(patient)),
+    ).rejects.toThrow(/invalid UUID/i);
   });
 });
 
@@ -261,7 +304,7 @@ describe('soft delete', () => {
     expect((await listPatients(query({ search: patient.lastName }))).total).toBe(0);
     expect(await findPatientsByDateOfBirth(patient.dateOfBirth)).toEqual([other]);
     expect((await getStats()).byStatus.ACTIVE).toBe(1);
-    expect(await getStatusHistory(patient.id)).toHaveLength(1);
+    expect(await getPatientHistory(patient.id)).toHaveLength(1);
   });
 
   it('returns false for a missing or already deleted patient', async () => {

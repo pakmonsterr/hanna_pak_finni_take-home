@@ -1,6 +1,6 @@
 # Initial Implementation Plan
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 The phased plan for building the first version of Fakey from `docs/plans/initial-site-spec.md`. The site is built layer by layer, backend first: shared validation, then database, API, seed data and deploy pipeline, then the frontend piece by piece, then an end-to-end test and release. Deploys are manual and CI runs checks only (D-049). Every phase ends with tests that must pass before the next phase starts.
 
@@ -612,3 +612,10 @@ Short facts that later phases need: versions pinned, compatibility constraints, 
 - **Delete:** the deleted patient's detail and history queries are removed, not refetched (they would 404).
 - **Browser check (agent, emulator with `--small` seed):** view + history, edit status (history row added), inline errors on empty Save, typed `12-Jul-1987`, state search, exact duplicate refused, possible duplicate + Save anyway, discard dialog (Cancel and X), delete confirm with toast and count drop. The browser pane's synthetic Escape key doesn't reach the page; Escape was checked with a dispatched `keydown` instead.
 
+### Phase 5, change during the 5a check (2026-12-13): field-change history (D-051)
+
+- **Model:** new `PatientFieldChange` table (one row per changed non-status field, old and new value as text). `PatientStatusHistory` is unchanged, so production's existing history survives the next deploy; the new table starts empty.
+- **Writes:** both update mutations take `$changes: [PatientFieldChange_Data!]!` and run `patientFieldChange_insertMany(data: $changes)` in the same transaction. An empty list is fine (verified by the API tests). The API compares the merged fields with the stored ones, so re-sending unchanged values logs nothing.
+- **Grouping:** every row from one mutation gets the same `request.time`, so the API groups status and field rows by `changedAt` into one entry per save; this also equals the patient's new `updatedAt` (asserted in the db tests).
+- **API shape:** `GET /patients/:id/history` entries changed from `{ id, fromStatus, toStatus, changedAt }` to `{ changedAt, status, changes }`. The web app and tests were updated together; the seed script doesn't read history.
+- **Deploy:** the schema change needs `npm run deploy` (Data Connect migrates the new table). Not deployed yet.

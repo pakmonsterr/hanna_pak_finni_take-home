@@ -1,6 +1,6 @@
 # Database
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 Source of truth for the database schema. The database is Firebase Data Connect, which is Postgres on Cloud SQL (D-007). Only the Cloud Functions API reads and writes it (D-003).
 
@@ -53,6 +53,19 @@ One row per status change, including the initial status when a patient is create
 | `toStatus`   | PatientStatus | Yes      | |
 | `changedAt`  | Timestamp     | Yes      | Set by the database (`request.time`). |
 
+### `PatientFieldChange`
+
+One row per field, other than status, that an edit changed (D-051). Creating a patient writes none. Every row from one save shares that save's `changedAt` with its status history row (if any) and the patient's new `updatedAt`, because they're all set from the same `request.time`.
+
+| Column       | Type          | Required | Notes |
+| ------------ | ------------- | -------- | ----- |
+| `id`         | UUID          | Yes      | Primary key, generated in the database. |
+| `patientId`  | UUID          | Yes      | Foreign key → `Patient.id` (declared as `patient: Patient!`). |
+| `field`      | String        | Yes      | The `Patient` field name, one of shared's `HISTORY_FIELDS`: `firstName`, `middleName`, `lastName`, `dateOfBirth`, `street1`, `street2`, `city`, `state`, `zip`. |
+| `fromValue`  | String        | No       | The value before the edit, as text (`YYYY-MM-DD` for a date of birth). Empty if the optional field was empty. |
+| `toValue`    | String        | No       | The value after the edit, as text. Empty if the optional field was cleared. |
+| `changedAt`  | Timestamp     | Yes      | Set by the database (`request.time`). |
+
 ## Enums
 
 ### `PatientStatus`
@@ -65,6 +78,7 @@ Postgres orders enum values by declaration, so sorting by status goes `INQUIRY`,
 
 ```
 Patient 1 ──── * PatientStatusHistory
+Patient 1 ──── * PatientFieldChange
 ```
 
 ## Operations
@@ -78,10 +92,10 @@ All operations are `@auth(level: NO_ACCESS)`: no client SDK can call them, only 
 | `PatientStats` | Query | Non-deleted patients grouped by status, with `_count` per group. |
 | `GetPatient` | Query | One non-deleted patient by ID. |
 | `FindPatientsByDateOfBirth` | Query | Non-deleted patients born on a given date: the duplicate check's candidates. |
-| `GetStatusHistory` | Query | A patient's history rows, newest first (`changedAt DESC`, then `id`). |
+| `GetPatientHistory` | Query | A patient's status history rows and field-change rows, each newest first (`changedAt DESC`, then `id`). The API merges them into one entry per save. |
 | `CreatePatient` | Mutation, `@transaction` | Inserts the patient (with `dedupeKey`) and its initial history row together. |
-| `UpdatePatient` | Mutation, `@transaction` | Replaces every editable field and `dedupeKey`, bumps `version` and `updatedAt`, but only where `id` and `version` match and the patient isn't deleted. `@check(expr: "this == 1")` aborts with `EDIT_CONFLICT` when no row matched. |
-| `UpdatePatientWithStatusChange` | Mutation, `@transaction` | The same update plus a history row (`fromStatus` → `status`), in one transaction. |
+| `UpdatePatient` | Mutation, `@transaction` | Replaces every editable field and `dedupeKey`, bumps `version` and `updatedAt`, but only where `id` and `version` match and the patient isn't deleted. `@check(expr: "this == 1")` aborts with `EDIT_CONFLICT` when no row matched. Then inserts the `$changes` list (`PatientFieldChange_Data`, may be empty) with `patientFieldChange_insertMany`. |
+| `UpdatePatientWithStatusChange` | Mutation, `@transaction` | The same update and field changes plus a status history row (`fromStatus` → `status`), in one transaction. |
 | `SoftDeletePatient` | Mutation | Sets `deletedAt` and `updatedAt`, clears `dedupeKey`, bumps `version`. Returns the number of rows changed (0 if missing or already deleted). |
 
 How the operations work around what Data Connect supports (verified in the Part 2a spike):
@@ -94,7 +108,7 @@ How the operations work around what Data Connect supports (verified in the Part 
 
 ## Rules
 
-- The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes. The patient write and the history insert are one transaction (`@transaction`), so they can't drift apart.
+- The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes, and a `PatientFieldChange` row for every other field an edit changes (D-051). A save that changes nothing writes no history. The patient write and the history inserts are one transaction (`@transaction`), so they can't drift apart.
 - Normal queries exclude rows where `deletedAt` is set.
 - `updatedAt` is set by the database (`request.time`) on every update.
 - `version` goes up by 1 on every update. An update only applies if the version it was based on still matches; the check and the update are one `UPDATE … WHERE id = $id AND version = $version` statement.

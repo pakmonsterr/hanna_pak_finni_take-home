@@ -1,5 +1,5 @@
 /** POST, PATCH and DELETE (spec: API, Concurrent edits, Database schema → Rules). */
-import type { Patient, StatusHistoryResponse } from '@fakey/shared';
+import type { Patient, PatientHistoryResponse } from '@fakey/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BASE, body, client, createVia, expectError } from '../support/api';
 import { resetDatabase } from '../support/emulator';
@@ -8,7 +8,7 @@ const api = client();
 beforeEach(resetDatabase);
 
 const history = async (id: string) =>
-  ((await api.get(`${BASE}/patients/${id}/history`)).body as StatusHistoryResponse).data;
+  ((await api.get(`${BASE}/patients/${id}/history`)).body as PatientHistoryResponse).data;
 const patch = (id: string, payload: object, query = '') =>
   api.patch(`${BASE}/patients/${id}${query}`).send(payload);
 
@@ -49,8 +49,8 @@ describe('POST /patients', () => {
         'version',
       ].sort(),
     );
-    expect((await history(patient.id)).map((h) => [h.fromStatus, h.toStatus])).toEqual([
-      [null, input.status],
+    expect(await history(patient.id)).toEqual([
+      { changedAt: patient.createdAt, status: { from: null, to: input.status }, changes: [] },
     ]);
   });
 
@@ -131,17 +131,26 @@ describe('PATCH /patients/:id', () => {
     expect(response.body).toMatchObject({ middleName: null, street2: null });
   });
 
-  it('writes history on a status change only', async () => {
-    const patient = await createVia(api, { status: 'INQUIRY' });
-    await patch(patient.id, { city: 'Peoria', version: 1 }).expect(200);
-    await patch(patient.id, { status: 'INQUIRY', version: 2 }).expect(200);
-    expect(await history(patient.id)).toHaveLength(1);
-
+  it('logs each save as one history entry: status change and changed fields (D-051)', async () => {
+    const patient = await createVia(api, { status: 'INQUIRY', middleName: null, city: 'Austin' });
+    await patch(patient.id, { city: 'Peoria', middleName: 'Q', version: 1 }).expect(200);
+    // Re-sending the current values changes nothing, so it adds no entry.
+    await patch(patient.id, { status: 'INQUIRY', city: 'Peoria', version: 2 }).expect(200);
     await patch(patient.id, { status: 'ACTIVE', version: 3 }).expect(200);
-    expect((await history(patient.id)).map((h) => [h.fromStatus, h.toStatus])).toEqual([
-      ['INQUIRY', 'ACTIVE'],
-      [null, 'INQUIRY'],
-    ]);
+
+    expect((await history(patient.id)).map(({ status, changes }) => ({ status, changes }))).toEqual(
+      [
+        { status: { from: 'INQUIRY', to: 'ACTIVE' }, changes: [] },
+        {
+          status: null,
+          changes: [
+            { field: 'middleName', from: null, to: 'Q' },
+            { field: 'city', from: 'Austin', to: 'Peoria' },
+          ],
+        },
+        { status: { from: null, to: 'INQUIRY' }, changes: [] },
+      ],
+    );
   });
 
   it('goes up by 1 on each successful update', async () => {
@@ -160,7 +169,7 @@ describe('PATCH /patients/:id', () => {
     expectError(await patch(patient.id, { status: 'CHURNED', version: 1 }), 409, 'EDIT_CONFLICT');
     expectError(await patch(patient.id, { status: 'CHURNED', version: 7 }), 409, 'EDIT_CONFLICT');
     expect((await api.get(`${BASE}/patients/${patient.id}`)).body).toEqual(before);
-    expect(await history(patient.id)).toHaveLength(1);
+    expect(await history(patient.id)).toHaveLength(2);
   });
 
   it('lets exactly one of two simultaneous edits with the same version succeed', async () => {

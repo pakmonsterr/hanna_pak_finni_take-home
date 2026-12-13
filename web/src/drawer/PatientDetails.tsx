@@ -1,6 +1,6 @@
-/** The drawer's view mode: details and status history, newest first (spec: Side drawer). */
+/** The drawer's view mode: details and history, newest first (spec: Side drawer). */
 import { Badge, Button, Group, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core';
-import type { Patient } from '@fakey/shared';
+import type { HistoryField, Patient, PatientHistoryEntry } from '@fakey/shared';
 import { usePatientHistory } from '../api/queries';
 import { STATUS_COLORS, STATUS_LABELS } from '../status';
 import { formatDate } from '../utils/format-date';
@@ -14,6 +14,38 @@ function Field({ label, value }: { label: string; value: string | null }) {
       <Text size="sm">{value || '—'}</Text>
     </div>
   );
+}
+
+const FIELD_LABELS: Record<HistoryField, string> = {
+  firstName: 'First name',
+  middleName: 'Middle name',
+  lastName: 'Last name',
+  dateOfBirth: 'Date of birth',
+  street1: 'Street 1',
+  street2: 'Street 2',
+  city: 'City',
+  state: 'State',
+  zip: 'ZIP',
+};
+
+function showValue(field: HistoryField, value: string | null): string {
+  if (!value) return '—';
+  return field === 'dateOfBirth' ? formatDate(value) : value;
+}
+
+/** One line per change in a save: the status first, then each other field (D-051). */
+function describe(entry: PatientHistoryEntry): string[] {
+  const lines: string[] = [];
+  if (entry.status) {
+    const { from, to } = entry.status;
+    lines.push(
+      from ? `${STATUS_LABELS[from]} → ${STATUS_LABELS[to]}` : `Added as ${STATUS_LABELS[to]}`,
+    );
+  }
+  for (const { field, from, to } of entry.changes) {
+    lines.push(`${FIELD_LABELS[field]}: ${showValue(field, from)} → ${showValue(field, to)}`);
+  }
+  return lines;
 }
 
 interface PatientDetailsProps {
@@ -51,12 +83,12 @@ export function PatientDetails({ patient, onEdit, onDelete }: PatientDetailsProp
         <Field label="Date added" value={formatDate(patient.createdAt)} />
       </SimpleGrid>
 
-      <Title order={4}>Status history</Title>
+      <Title order={4}>History</Title>
       {history.isPending && <Skeleton height={60} />}
       {history.isError && (
         <Group gap="xs">
           <Text size="sm" c="red">
-            Couldn&apos;t load the status history.
+            Couldn&apos;t load the history.
           </Text>
           <Button size="xs" variant="subtle" onClick={() => void history.refetch()}>
             Retry
@@ -66,15 +98,17 @@ export function PatientDetails({ patient, onEdit, onDelete }: PatientDetailsProp
       {history.data && (
         <Stack gap={4} component="ul" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
           {history.data.data.map((entry) => (
-            <Group key={entry.id} component="li" gap="xs" wrap="nowrap">
-              <Text size="sm" c="dimmed" w={100}>
+            <Group key={entry.changedAt} component="li" gap="xs" wrap="nowrap" align="flex-start">
+              <Text size="sm" c="dimmed" w={100} style={{ flexShrink: 0 }}>
                 {formatDate(entry.changedAt)}
               </Text>
-              <Text size="sm">
-                {entry.fromStatus
-                  ? `${STATUS_LABELS[entry.fromStatus]} → ${STATUS_LABELS[entry.toStatus]}`
-                  : `Added as ${STATUS_LABELS[entry.toStatus]}`}
-              </Text>
+              <Stack gap={0}>
+                {describe(entry).map((line) => (
+                  <Text key={line} size="sm">
+                    {line}
+                  </Text>
+                ))}
+              </Stack>
             </Group>
           ))}
         </Stack>

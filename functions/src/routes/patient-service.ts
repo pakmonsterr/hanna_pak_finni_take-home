@@ -91,7 +91,7 @@ export async function updatePatient(
   if (identityChanged) await assertNotDuplicate(next, confirmDuplicate, id);
 
   try {
-    await db.updatePatient(id, version, current.status, next);
+    await db.updatePatient(id, version, editableFields(current), next);
   } catch (error) {
     if (error instanceof EditConflictError) throw editConflict();
     if (error instanceof DuplicateKeyError) throw duplicatePatient();

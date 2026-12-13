@@ -1,5 +1,10 @@
 /** GET endpoints: list, stats, one patient, history (spec: API, List parameters). */
-import { PAGE_SIZES, type Patient, type PatientListResponse } from '@fakey/shared';
+import {
+  PAGE_SIZES,
+  type Patient,
+  type PatientHistoryResponse,
+  type PatientListResponse,
+} from '@fakey/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BASE, client, createVia, expectError } from '../support/api';
 import { resetDatabase } from '../support/emulator';
@@ -172,10 +177,10 @@ describe('GET /patients/:id/history', () => {
 
     const response = await api.get(`${BASE}/patients/${patient.id}/history`);
     expect(response.status).toBe(200);
-    const { data } = response.body as { data: { fromStatus: string | null; toStatus: string }[] };
-    expect(data.map((h) => [h.fromStatus, h.toStatus])).toEqual([
-      ['INQUIRY', 'ACTIVE'],
-      [null, 'INQUIRY'],
+    const { data } = response.body as PatientHistoryResponse;
+    expect(data.map((h) => h.status)).toEqual([
+      { from: 'INQUIRY', to: 'ACTIVE' },
+      { from: null, to: 'INQUIRY' },
     ]);
   });
 

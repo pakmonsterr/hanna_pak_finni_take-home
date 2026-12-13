@@ -123,15 +123,24 @@ query FindPatientsByDateOfBirth($dateOfBirth: Date!) @auth(level: NO_ACCESS) {
   }
 }
 
-# A patient's status history, newest first.
-query GetStatusHistory($patientId: UUID!) @auth(level: NO_ACCESS) {
+# A patient's history: status changes and other field changes, each newest
+# first. The API merges them into one entry per save by changedAt.
+query GetPatientHistory($patientId: UUID!) @auth(level: NO_ACCESS) {
   patientStatusHistories(
     where: { patientId: { eq: $patientId } }
     orderBy: [{ changedAt: DESC }, { id: DESC }]
   ) {
-    id
     fromStatus
     toStatus
+    changedAt
+  }
+  patientFieldChanges(
+    where: { patientId: { eq: $patientId } }
+    orderBy: [{ changedAt: DESC }, { id: DESC }]
+  ) {
+    field
+    fromValue
+    toValue
     changedAt
   }
 }

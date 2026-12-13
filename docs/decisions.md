@@ -1,6 +1,6 @@
 # Decision Log
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 A running record of project decisions and why they were made.
 
@@ -26,6 +26,7 @@ A running record of project decisions and why they were made.
 | D-039 | 2026-12-12 | Enforce "no exact duplicates" in the database with a unique `dedupeKey` column (set only while a patient is active), not just in the API's check. | Guards idempotency: two creates of the same patient should produce only one patient. |
 | D-040 | 2026-12-12 | Guard concurrent edits with optimistic locking: a `version` number per patient, and `409 EDIT_CONFLICT` when an edit is based on a stale version. | Stops providers from silently overwriting each other's changes, and is lighter than locking a record while it's being edited. |
 | D-049 | 2026-12-12 | Simplify the remaining build: merge the remaining phases, deploy manually instead of through CI, run one local Playwright test instead of a CI suite and production smoke test, drop the frontend coverage gate, use fewer human checkpoints, and lighten the seed tests. | Speeds up the remaining build, which was taking longer than expected. |
+| D-051 | 2026-12-13 | Log every change to a patient's profile, not only status: a `PatientFieldChange` row (old and new value) per changed field, kept alongside `PatientStatusHistory`, and shown in the drawer as one history entry per save. | Providers need a full audit trail of how every field changed over time, not only status, e.g. for compliance and to catch mistakes. |
 
 \* Firestore answers every query by reading one contiguous range of a sorted index, which keeps query speed tied to the number of results rather than the size of the collection. "Starts with" matches sit next to each other in that sorted order, so a range read finds them. "Contains" matches are scattered, which would need a full scan, and Firestore doesn't allow full scans. Postgres can scan the table or use a trigram index, so it supports `ILIKE '%mit%'` natively.
 

@@ -7,6 +7,23 @@
 export const PATIENT_STATUSES = ['INQUIRY', 'ONBOARDING', 'ACTIVE', 'CHURNED'] as const;
 export type PatientStatus = (typeof PATIENT_STATUSES)[number];
 
+/**
+ * The patient fields whose edits are logged as field changes (D-051), in form
+ * order. Status changes are logged separately, as status history.
+ */
+export const HISTORY_FIELDS = [
+  'firstName',
+  'middleName',
+  'lastName',
+  'dateOfBirth',
+  'street1',
+  'street2',
+  'city',
+  'state',
+  'zip',
+] as const;
+export type HistoryField = (typeof HISTORY_FIELDS)[number];
+
 /** The 50 states, then DC, then the territories PR, GU, VI, AS and MP. */
 // prettier-ignore
 export const STATE_CODES = [

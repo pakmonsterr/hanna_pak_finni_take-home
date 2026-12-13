@@ -11,7 +11,7 @@ import type {
   PatientListResponse,
   PatientStats,
   PatientUpdateInput,
-  StatusHistoryResponse,
+  PatientHistoryResponse,
 } from '@fakey/shared';
 import { DEFAULT_PAGE_SIZE, ERROR_CODES } from '@fakey/shared';
 
@@ -103,7 +103,7 @@ export const api = {
   getPatient: (id: string, signal?: AbortSignal) =>
     request<Patient>(`/patients/${encodeURIComponent(id)}`, signal ? { signal } : {}),
   getHistory: (id: string, signal?: AbortSignal) =>
-    request<StatusHistoryResponse>(
+    request<PatientHistoryResponse>(
       `/patients/${encodeURIComponent(id)}/history`,
       signal ? { signal } : {},
     ),

@@ -62,8 +62,15 @@ function api(write: (call: Call) => Reply = () => ({ status: 500, body: {} }), p
       return {
         body: {
           data: [
-            { id: 'h2', fromStatus: 'INQUIRY', toStatus: 'ACTIVE', changedAt: patient.updatedAt },
-            { id: 'h1', fromStatus: null, toStatus: 'INQUIRY', changedAt: patient.createdAt },
+            {
+              changedAt: patient.updatedAt,
+              status: { from: 'INQUIRY', to: 'ACTIVE' },
+              changes: [
+                { field: 'middleName', from: null, to: 'Ann' },
+                { field: 'dateOfBirth', from: '1988-03-15', to: '1988-03-14' },
+              ],
+            },
+            { changedAt: patient.createdAt, status: { from: null, to: 'INQUIRY' }, changes: [] },
           ],
         },
       };
@@ -103,10 +110,11 @@ async function fillNewPatient(u: ReturnType<typeof user>) {
 }
 
 describe('PatientDrawer: view', () => {
-  it('shows the details and the status history, newest first', async () => {
+  it('shows the details and the history, one entry per save, newest first', async () => {
     api();
     renderDrawer(openPatient);
-    expect(await screen.findByText('14-Mar-1988')).toBeTruthy();
+    expect(await screen.findByText('Middle name: — → Ann')).toBeTruthy();
+    expect(screen.getByText('Date of birth: 15-Mar-1988 → 14-Mar-1988')).toBeTruthy();
     const items = await screen.findAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining('Inquiry → Active'),

@@ -1,6 +1,6 @@
 # Authentication
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 **Status: deferred (D-034).** The first version ships without sign-in so the base functionality comes first. Auth is the next thing I'd build with more time, and I'll build it here if time allows after the base app is done.
 
@@ -32,5 +32,5 @@ _Last updated: 2026-12-12_
 
 ### Recording who made changes
 
-- **Add `changedBy`:** store the provider's user ID or email on each `PatientStatusHistory` row and show it in the drawer's history. This would need a schema change.
+- **Add `changedBy`:** store the provider's user ID or email on each `PatientStatusHistory` and `PatientFieldChange` row and show it in the drawer's history. This would need a schema change.
 - **Don't record it:** history stays limited to what changed and when.

@@ -5,7 +5,7 @@ import {
   PatientCreateSchema,
   PatientUpdateSchema,
   type PatientListResponse,
-  type StatusHistoryResponse,
+  type PatientHistoryResponse,
 } from '@fakey/shared';
 import { Router } from 'express';
 import * as db from '../db/patients';
@@ -43,7 +43,7 @@ export function patientsRouter(): Router {
     const id = parseId(req.params.id);
     parse(NoQuerySchema, req.query, INVALID_QUERY);
     if ((await db.getPatient(id)) === null) throw notFound();
-    const body: StatusHistoryResponse = { data: await db.getStatusHistory(id) };
+    const body: PatientHistoryResponse = { data: await db.getPatientHistory(id) };
     res.json(body);
   });
 

@@ -1,6 +1,6 @@
 # Architecture
 
-_Last updated: 2026-12-12_
+_Last updated: 2026-12-13_
 
 How the system is built and run. Only what exists in the repo today is described here.
 
@@ -34,7 +34,7 @@ React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme until theming), ma
 | `src/status.ts` | Status labels and the status → color map shared by the donut and badges. |
 | `src/overview/Overview.tsx` | Patient Count and the donut with a clickable legend. |
 | `src/utils/parse-date.ts` | Parses typed dates of birth (`DD-MMM-YYYY` or `YYYY-MM-DD`) into `YYYY-MM-DD`, rejecting impossible dates. |
-| `src/drawer/` | `PatientDrawer` (modes, discard and delete dialogs), `PatientDetails` (view + history), `PatientForm` (create/edit, duplicate and conflict handling), `form-values.ts` (form ↔ API bodies; PATCH sends only changed fields + `version`). |
+| `src/drawer/` | `PatientDrawer` (modes, discard and delete dialogs), `PatientDetails` (view + history: one entry per save, with field changes shown as old → new), `PatientForm` (create/edit, duplicate and conflict handling), `form-values.ts` (form ↔ API bodies; PATCH sends only changed fields + `version`). |
 | `src/table/` | `PatientTable` (toolbar + mantine-datatable), `columns.tsx` (the ten columns), `sort.ts` (`nextSort`, the tri-state cycle). |
 
 **Local:** `npm run dev` (root) runs the emulators (`npm run emulators -w functions`) and Vite together with `concurrently`. Vite serves http://localhost:5173 and proxies `/api` to the Functions emulator (`/demo-fakey/us-central1/api` + the path), so the app calls the same `/api/v1/...` paths as behind Hosting. The emulator starts empty; seed it with `npm run seed -- --small` or `npm run seed`.
@@ -59,7 +59,7 @@ The single source of truth for validation (D-021). Everything is exported from `
 | `src/list-query.ts` | `ListQuerySchema` for `GET /patients`: allowlists, defaults, strict query shape. |
 | `src/dedupe.ts` | `normalizeForMatch`, `matchKey`, `addressKey`, `dedupeKey` and `checkDuplicates` (exact vs possible duplicates). |
 | `src/errors.ts` | Error codes, `apiError` and `validationError` (Zod error → the spec's `{ error: { code, message, fields } }` shape). |
-| `src/responses.ts` | Response types: `Patient`, `PatientListResponse`, `PatientStats`, `StatusHistoryEntry`, `StatusHistoryResponse`. |
+| `src/responses.ts` | Response types: `Patient`, `PatientListResponse`, `PatientStats`, `FieldChange`, `PatientHistoryEntry`, `PatientHistoryResponse`. `constants.ts` also has `HISTORY_FIELDS`, the fields whose edits are logged (D-051). |
 | `test/payloads.ts` | The shared injection payload list, also exported as `@fakey/shared/test/payloads` for the API tests. |
 
 - **No build step:** `package.json` `exports` point at the TypeScript source (`./src/index.ts` and `./test/payloads.ts`). `web/` and `functions/` depend on `@fakey/shared` through npm workspaces and compile it with their own tooling. Imports inside `shared/` are extensionless, which TypeScript's `Bundler` resolution, Vite and esbuild all support.
@@ -101,7 +101,7 @@ One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-00
 | `GET` | `/api/v1/patients` | `200 { data, total, page, pageSize }` | `ListQuerySchema`. Runs `ListPatients` and `CountPatients` in parallel. |
 | `GET` | `/api/v1/patients/stats` | `200 { total, byStatus }` | Every status present, zeros included. |
 | `GET` | `/api/v1/patients/:id` | `200` patient | Includes `version`. |
-| `GET` | `/api/v1/patients/:id/history` | `200 { data: [...] }` | Newest first. 404 if the patient is missing or deleted. |
+| `GET` | `/api/v1/patients/:id/history` | `200 { data: [...] }` | One entry per save, newest first: `{ changedAt, status: { from, to } \| null, changes: [{ field, from, to }] }` (D-051). 404 if the patient is missing or deleted. |
 | `POST` | `/api/v1/patients` | `201` patient, `Location` header | Duplicate check, then `CreatePatient`. |
 | `PATCH` | `/api/v1/patients/:id` | `200` patient | Optimistic locking and duplicate check (below). |
 | `DELETE` | `/api/v1/patients/:id` | `204`, no body | `SoftDeletePatient`; 404 if missing or already deleted. |
@@ -112,7 +112,7 @@ One Express app inside one 2nd-gen HTTPS function, `api`, in `us-central1` (D-00
 ### Create and edit rules
 
 - **Duplicate check (D-038):** fetch the non-deleted patients with the same date of birth, then shared's `checkDuplicates`. Exact → `409 DUPLICATE_PATIENT` with `matches` (never overridable); same name and DOB elsewhere → `409 POSSIBLE_DUPLICATE` with `matches`, unless `?confirmDuplicate=true`. If two saves race past the check, the unique `dedupeKey` rejects one, returned as `409 DUPLICATE_PATIENT` (no `matches`).
-- **Edits (D-040):** read the patient (404 if gone); a `version` that doesn't match → `409 EDIT_CONFLICT` before any write. Merge the sent fields over the stored ones. The duplicate check runs only if the normalized name + DOB or the address changed. Then `UpdatePatient` (or `UpdatePatientWithStatusChange` when the status differs, which writes the history row), whose version-conditional `UPDATE` catches races → `409 EDIT_CONFLICT`. The response is the re-read patient.
+- **Edits (D-040):** read the patient (404 if gone); a `version` that doesn't match → `409 EDIT_CONFLICT` before any write. Merge the sent fields over the stored ones. The duplicate check runs only if the normalized name + DOB or the address changed. Then `UpdatePatient` (or `UpdatePatientWithStatusChange` when the status differs, which also writes the status history row), with a field-change row for every other field whose value differs (D-051), whose version-conditional `UPDATE` catches races → `409 EDIT_CONFLICT`. The response is the re-read patient.
 
 ### Rate limiting
 
@@ -135,7 +135,7 @@ The API reaches Postgres only through Data Connect's predefined operations (`dat
 | File | Contents |
 | ---- | -------- |
 | `client.ts` | The Data Connect client (service `fakey`, `us-central1`, connector `api`) and `runQuery` / `runMutation`. The Admin SDK uses the emulator when `DATA_CONNECT_EMULATOR_HOST` is set. |
-| `patients.ts` | One typed function per operation: `listPatients` (page + total), `getStats`, `getPatient`, `findPatientsByDateOfBirth`, `getStatusHistory`, `createPatient`, `updatePatient` (picks the history-writing mutation when the status changes) and `softDeletePatient`. Rows come back as shared's `Patient` and `StatusHistoryEntry` types. |
+| `patients.ts` | One typed function per operation: `listPatients` (page + total), `getStats`, `getPatient`, `findPatientsByDateOfBirth`, `getPatientHistory` (merges status and field-change rows into one entry per save by `changedAt`), `createPatient`, `updatePatient` (takes the current and next fields, builds the field-change rows, and picks the status-history mutation when the status changes) and `softDeletePatient`. Rows come back as shared's `Patient` and `PatientHistoryEntry` types. |
 | `search.ts` | Escapes `\`, `%` and `_` in search text and builds the `ILIKE` contains pattern. |
 | `ids.ts` | Formats Data Connect's hex UUIDs as dashed lowercase UUIDs; checks dashed UUIDs. |
 | `errors.ts` | `DuplicateKeyError` (unique `dedupeKey` clash) and `EditConflictError` (failed version check), recognized from Data Connect's error messages. |
@@ -149,7 +149,7 @@ The API reaches Postgres only through Data Connect's predefined operations (`dat
 | `db/` | Every database operation against the emulator, including races (Part 2a). |
 | `unit/` | LIKE escaping, UUID formatting, database error mapping. |
 | `api/read.test.ts` | List (defaults, page sizes, pagination, filters, both search modes, sort), every query allowlist, stats, get, history, malformed and missing IDs. |
-| `api/write.test.ts` | Create, PATCH (partial, clearing, history on status change only, version), stale and simultaneous edits, delete. |
+| `api/write.test.ts` | Create, PATCH (partial, clearing, one history entry per save with its status and field changes, no entry for a no-op save, version), stale and simultaneous edits, delete. |
 | `api/duplicates.test.ts` | Every duplicate case on create and edit, including simultaneous identical creates and edits. |
 | `api/injection.test.ts` | The shared payload suite on every field, query parameter and path ID; wrong types; forbidden fields; literal search; SQL-shaped names round-trip. |
 | `api/limits.test.ts` | `429` (the real 300 limit and per-IP buckets), `413` (declared, chunked and pre-parsed bodies), unknown routes, `500` without details. |

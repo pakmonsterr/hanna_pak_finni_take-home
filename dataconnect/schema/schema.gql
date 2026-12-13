@@ -40,3 +40,18 @@ type PatientStatusHistory @table {
   toStatus: PatientStatus!
   changedAt: Timestamp! @default(expr: "request.time")
 }
+
+"""
+One row per non-status field changed by an edit (D-051). Every row from one
+save shares that save's changedAt. Values are stored as text: dates of birth as
+YYYY-MM-DD, and null for an empty optional field.
+"""
+type PatientFieldChange @table {
+  id: UUID! @default(expr: "uuidV4()")
+  patient: Patient!
+  "The Patient field name, e.g. middleName."
+  field: String!
+  fromValue: String
+  toValue: String
+  changedAt: Timestamp! @default(expr: "request.time")
+}

@@ -18,7 +18,7 @@ export function assertEmulator(): void {
 export async function resetDatabase(): Promise<void> {
   assertEmulator();
   await dataConnect().executeGraphql(
-    'mutation Reset { patientStatusHistory_deleteMany(all: true) patient_deleteMany(all: true) }',
+    'mutation Reset { patientFieldChange_deleteMany(all: true) patientStatusHistory_deleteMany(all: true) patient_deleteMany(all: true) }',
   );
 }
 

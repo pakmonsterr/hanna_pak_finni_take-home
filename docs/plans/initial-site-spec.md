@@ -30,7 +30,7 @@ Each patient record tracks:
 - Status: one of `Inquiry`, `Onboarding`, `Active`, `Churned`
 - Address: structured US address with street 1, optional street 2, city, 2-letter state and ZIP
 
-Status changes are logged in a history table (D-011). Patients are soft-deleted rather than erased.
+Status changes are logged in a history table (D-011), and changes to every other field in a field-change table (D-051). Patients are soft-deleted rather than erased.
 
 Full schema: see [Database schema](#database-schema) below. Once implemented, `docs/live/database.md` is the source of truth.
 
@@ -116,12 +116,12 @@ The API checks for duplicates whenever a patient is created or edited. It compar
 
 - **Create:** add a new patient.
 - **View:** browse the patient list and open a single patient's details, including their status history.
-- **Edit:** update any field, including status. Each status change adds a `PatientStatusHistory` row.
+- **Edit:** update any field, including status. Each status change adds a `PatientStatusHistory` row, and each other changed field adds a `PatientFieldChange` row (D-051).
 - **Delete:** soft delete (sets `deletedAt`). Deleted patients are hidden from the app but kept in the database. Clicking Delete opens a confirm dialog ("Delete Jane Smith?"). After confirming, a toast says the patient was deleted.
 
 ### Viewing and editing a patient (D-016)
 
-- Clicking a patient in the list opens a **side drawer** over the list with their details and status history.
+- Clicking a patient in the list opens a **side drawer** over the list with their details and history.
 - Editing happens in the same drawer.
 
 ### Patient table columns
@@ -223,7 +223,7 @@ Testing is thorough, with validation and security covered most heavily.
    - Query-parameter allowlists, pagination and the page-size options.
    - Search in both modes, status filter, tri-state sorting and the default order.
    - Soft delete (404 afterwards, hidden from the list and stats).
-   - Status history rows written on create and on status change, but not on other edits.
+   - Status history rows written on create and on status change; field-change rows written for every other changed field; nothing written for a save that changes nothing.
    - Rate limiting (429), body size limit (413).
    - Duplicates (on both create and edit):
      - Same key and address is rejected with `DUPLICATE_PATIENT`, including when only the middle name or letter case differs.
@@ -400,6 +400,19 @@ One row per status change, including the initial status when a patient is create
 | `toStatus`   | PatientStatus | Yes      | |
 | `changedAt`  | Timestamp     | Yes      | |
 
+#### `PatientFieldChange`
+
+One row per field, other than status, that an edit changed (D-051). Rows from one save share its `changedAt`.
+
+| Column       | Type          | Required | Notes |
+| ------------ | ------------- | -------- | ----- |
+| `id`         | UUID          | Yes      | Primary key. |
+| `patientId`  | UUID          | Yes      | Foreign key → `Patient.id`. |
+| `field`      | String        | Yes      | The field name, e.g. `middleName`. |
+| `fromValue`  | String        | No       | The old value as text. Empty if the field was empty. |
+| `toValue`    | String        | No       | The new value as text. Empty if the field was cleared. |
+| `changedAt`  | Timestamp     | Yes      | |
+
 ### Enums
 
 #### `PatientStatus`
@@ -410,11 +423,12 @@ One row per status change, including the initial status when a patient is create
 
 ```
 Patient 1 ──── * PatientStatusHistory
+Patient 1 ──── * PatientFieldChange
 ```
 
 ### Rules
 
-- The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes. The patient update and the history insert happen together, so they can't drift apart.
+- The API writes a `PatientStatusHistory` row whenever a patient is created or their `status` changes, and a `PatientFieldChange` row for every other field an edit changes (D-051). The patient update and the history inserts happen together, so they can't drift apart.
 - Normal queries exclude rows where `deletedAt` is set.
 - `updatedAt` is set by the database on every update.
 - `version` goes up by 1 on every update. An update only applies if the version it was based on still matches.
@@ -438,14 +452,14 @@ All routes are prefixed with `/api/v1`.
 | `GET`    | `/patients`                    | List patients with search, filter, sort and pagination |
 | `GET`    | `/patients/stats`              | Overview: total non-deleted patients and count per status |
 | `GET`    | `/patients/:id`                | One patient |
-| `GET`    | `/patients/:id/history`        | That patient's status history, newest first |
+| `GET`    | `/patients/:id/history`        | That patient's history, newest first: one entry per save, with its status change (if any) and every other field changed (old and new values) |
 | `POST`   | `/patients`                    | Create a patient (also writes the initial status history row). Runs the duplicate check. |
-| `PATCH`  | `/patients/:id`                | Update only the fields sent (writes a history row if status changed). Runs the duplicate check. |
+| `PATCH`  | `/patients/:id`                | Update only the fields sent (writes a status history row if status changed, and a field-change row per other changed field). Runs the duplicate check. |
 | `DELETE` | `/patients/:id`                | Soft delete (sets `deletedAt`) |
 
 Deleted patients return `404` from every route. A malformed patient ID (not a UUID) returns `400` with a field error on `id`.
 
-Responses: `GET /patients/:id`, `POST` (`201`, with a `Location` header) and `PATCH` (`200`) return the patient. `GET /patients/:id/history` returns `{ "data": [ /* entries */ ] }`. `DELETE` returns `204` with no body. `409` duplicate errors include the matching patients in `matches`, except when the database's unique `dedupeKey` caught a race.
+Responses: `GET /patients/:id`, `POST` (`201`, with a `Location` header) and `PATCH` (`200`) return the patient. `GET /patients/:id/history` returns `{ "data": [ /* entries */ ] }`, where each entry is one save: `{ changedAt, status: { from, to } | null, changes: [{ field, from, to }] }` (D-051). `DELETE` returns `204` with no body. `409` duplicate errors include the matching patients in `matches`, except when the database's unique `dedupeKey` caught a race.
 
 `POST` and `PATCH` accept an optional `?confirmDuplicate=true` query parameter, which overrides a `POSSIBLE_DUPLICATE` warning (but never a `DUPLICATE_PATIENT` rejection).
 
@@ -520,7 +534,7 @@ Above the table, left to right: status filter, search box with the Names/Address
 ### Side drawer
 
 - **Add patient** opens the drawer with an empty form.
-- Clicking a row opens the drawer with the patient's details and status history (loaded from `GET /patients/:id/history`), with Edit and Delete buttons.
+- Clicking a row opens the drawer with the patient's details and history (loaded from `GET /patients/:id/history`), with Edit and Delete buttons.
 - Edit switches the drawer to the form.
 - Closing the drawer with unsaved changes asks "Discard unsaved changes?" first.
 - **Possible duplicate:** if a save returns `POSSIBLE_DUPLICATE`, the drawer shows "A patient with this name and date of birth already exists at a different address", lists the matches (name, DOB, address), and offers **Save anyway** and **Cancel**.
