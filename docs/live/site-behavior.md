@@ -6,15 +6,15 @@ What the site does today, as built.
 
 ## Page
 
-One page, top to bottom: the title "Fakey", the overview section, then the patient table. Mantine's default theme; the content spans the full window width.
+One page, top to bottom: the title "Fakey", the overview section, then the patient table. Fakey's own theme (`docs/live/design-standards.md`); the content spans the full window width.
 
 ## Overview
 
-- **Patient Count:** the number of non-deleted patients (`GET /patients/stats`), in a large font.
+- **Patient Count:** the number of non-deleted patients (`GET /patients/stats`), in the heading font at 30px.
 - **Breakdown:** a donut with one slice per status (Inquiry, Onboarding, Active, Churned) and a legend showing each status's count. Hovering a slice shows its count.
 - Clicking a slice, or a legend entry, sets the table's status filter to that status and goes back to page 1. Other table state (search, sort, page size) is kept.
 - The overview always counts all non-deleted patients; table search and filters don't change it.
-- Status colors (placeholders until theming): Inquiry blue, Onboarding yellow, Active green, Churned gray. The table's and drawer's badges use the same map, as a light tint with dark text so the label meets WCAG AA contrast.
+- Status colors follow the lifecycle: Inquiry yellow, Onboarding lavender, Active teal, Churned grey. The table's and drawer's badges use a soft fill with dark text in the same hue; the donut uses a deeper shade of each (values in `docs/live/design-standards.md`).
 
 ## Patient table
 
@@ -40,7 +40,7 @@ A drawer on the right, over the page. Its X button and the dialogs' X buttons ar
   - **State:** a searchable dropdown of the 56 codes; typing filters the list and highlights the first match, and Enter or leaving the field picks it.
   - **Status:** a dropdown of the four statuses (no default on Add).
   - **Save** is disabled with a spinner while saving. Add sends every field (`POST`); Edit sends only the fields that changed plus the `version` the edit started from (`PATCH`). An edit with no changes just goes back to view mode.
-  - On success: a "Patient saved" toast, the drawer shows the saved patient (with its refreshed history), and the table and overview refetch.
+  - On success: a "Patient saved" toast (teal), the drawer shows the saved patient (with its refreshed history), and the table and overview refetch.
 - **Duplicates:** `POSSIBLE_DUPLICATE` shows "A patient with this name and date of birth already exists at a different address", the matches (name, date of birth, address), and **Save anyway** (resends with `?confirmDuplicate=true`) and **Cancel**. `DUPLICATE_PATIENT` shows "This patient already exists" with the match, and nothing is saved.
 - **Edit conflict:** `EDIT_CONFLICT` shows "This patient was changed by someone else" with **Reload**, which loads the latest version into the form (discarding the unsaved edits). Save is disabled until then.
 - **Unsaved changes:** closing the drawer (X, Escape or clicking outside) or pressing Cancel with unsaved changes asks "Discard unsaved changes?" with **Keep editing** and **Discard**. Cancel on Edit returns to view mode; on Add it closes the drawer.

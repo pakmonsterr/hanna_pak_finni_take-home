@@ -1,0 +1,30 @@
+/*
+ * Global rules the Mantine theme object can't express (`theme.ts` defines the variables).
+ * Imported after Mantine's own CSS, so these win at equal specificity.
+ */
+
+/* Warm off-white page; cards, table, drawer and inputs stay white (--mantine-color-body). */
+body {
+  background-color: var(--fakey-color-page);
+}
+
+/* Keyboard focus uses its own color, not the ink of the primary buttons. */
+.mantine-focus-auto:focus-visible,
+.mantine-focus-always:focus {
+  outline-color: var(--fakey-color-focus);
+}
+
+/* The search-mode control outlines its label, through its own variable. */
+.mantine-SegmentedControl-input[data-focus-ring='auto']:focus:focus-visible
+  + .mantine-SegmentedControl-label {
+  --segmented-control-outline: 2px solid var(--fakey-color-focus);
+}
+
+/*
+ * Input edges use the secondary text color: the hairline border color is too faint (1.2:1)
+ * for a field's edge, which needs 3:1. A focused input's border is the focus color.
+ */
+[data-mantine-color-scheme='light'] .mantine-Input-wrapper[data-variant='default'] {
+  --input-bd: var(--mantine-color-dimmed);
+  --input-bd-focus: var(--fakey-color-focus);
+}

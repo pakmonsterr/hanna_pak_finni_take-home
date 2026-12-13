@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-13_
 
-**Status: spec decided, not yet built.** This replaces Mantine's default look with Fakey's own theme. Everything is applied through Mantine's theme (`createTheme` in `web/src/theme.ts`) and the status map in `web/src/status.ts`, so the choices live in one place instead of being scattered across components. Once built, the rules below move to `docs/live/design-standards.md` and this file moves to `docs/implemented/`.
+**Status: built (2026-12-13).** The rules as built, including the decisions made while building it, are in `docs/live/design-standards.md`. This replaces Mantine's default look with Fakey's own theme. Everything is applied through Mantine's theme (`createTheme` in `web/src/theme.ts`) and the status map in `web/src/status.ts`, so the choices live in one place instead of being scattered across components.
 
 ## Direction
 

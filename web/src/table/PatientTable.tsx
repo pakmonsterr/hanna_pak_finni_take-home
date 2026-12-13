@@ -27,6 +27,7 @@ import { usePatientList } from '../api/queries';
 import { useErrorToast } from '../utils/use-error-toast';
 import { useListQuery } from '../state/url-state';
 import { STATUS_LABELS } from '../status';
+import { COLORS, TABULAR_NUMS } from '../theme';
 import { COLUMNS } from './columns';
 import { nextSort } from './sort';
 
@@ -122,7 +123,16 @@ export function PatientTable({ onAddPatient, onOpenPatient }: PatientTableProps)
       ) : (
         <DataTable
           withTableBorder
+          borderRadius="md"
+          borderColor={COLORS.border}
+          rowBorderColor={COLORS.rowDivider}
           highlightOnHover
+          highlightOnHoverColor={COLORS.rowHover}
+          // Compact: 14px text and about 40px rows.
+          fz="sm"
+          verticalSpacing={9}
+          style={{ fontVariantNumeric: TABULAR_NUMS }}
+          styles={{ header: { color: COLORS.textSecondary } }}
           minHeight={240}
           idAccessor="id"
           columns={COLUMNS}

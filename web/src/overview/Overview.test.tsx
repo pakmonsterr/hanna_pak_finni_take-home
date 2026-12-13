@@ -54,7 +54,12 @@ describe('Overview', () => {
       'Active=492',
       'Churned=148',
     ]);
-    expect(slices.map((s) => s.dataset.color)).toEqual(['blue.6', 'yellow.6', 'green.6', 'gray.6']);
+    expect(slices.map((s) => s.dataset.color)).toEqual([
+      '#F2D65C',
+      '#B4A8F5',
+      '#4F9AA2',
+      '#9E99AA',
+    ]);
   });
 
   it('filters the table by status when a slice is clicked, back to page 1', async () => {

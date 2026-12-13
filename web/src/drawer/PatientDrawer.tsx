@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Patient } from '@fakey/shared';
 import { api, ApiRequestError } from '../api/client';
 import { PATIENTS_KEY, usePatient } from '../api/queries';
+import { COLORS } from '../theme';
 import { fullName } from './form-values';
 import { PatientDetails } from './PatientDetails';
 import { PatientForm } from './PatientForm';
@@ -64,7 +65,7 @@ export function PatientDrawer({ target, onTargetChange }: PatientDrawerProps) {
         queryKey: PATIENTS_KEY,
         predicate: (q) => !aboutPatient(q),
       });
-      notifications.show({ color: 'green', message: 'Patient deleted' });
+      notifications.show({ color: COLORS.success, message: 'Patient deleted' });
     },
     onError: (error) => {
       setConfirmDelete(false);

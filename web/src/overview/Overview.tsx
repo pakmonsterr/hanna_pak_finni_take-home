@@ -2,13 +2,14 @@
  * Overview section (spec: Page layout): the Patient Count and the status donut. Always shows
  * all non-deleted patients; table search and filters don't change it.
  */
-import { Card, Group, SimpleGrid, Skeleton, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Box, Card, Group, SimpleGrid, Skeleton, Stack, Text, UnstyledButton } from '@mantine/core';
 import { DonutChart } from '@mantine/charts';
 import { PATIENT_STATUSES, type PatientStatus } from '@fakey/shared';
 import { usePatientStats } from '../api/queries';
 import { useErrorToast } from '../utils/use-error-toast';
 import { useListQuery } from '../state/url-state';
 import { STATUS_COLORS, STATUS_LABELS } from '../status';
+import { TABULAR_NUMS } from '../theme';
 
 export function Overview() {
   const stats = usePatientStats();
@@ -21,7 +22,7 @@ export function Overview() {
   const data = PATIENT_STATUSES.map((status) => ({
     name: STATUS_LABELS[status],
     value: stats.data?.byStatus[status] ?? 0,
-    color: `${STATUS_COLORS[status]}.6`,
+    color: STATUS_COLORS[status].slice,
   }));
 
   return (
@@ -31,11 +32,18 @@ export function Overview() {
           Patient Count
         </Text>
         {stats.data ? (
-          <Text fz={56} fw={700} lh={1.2} data-testid="patient-count">
+          <Text
+            ff="heading"
+            fz={30}
+            fw={600}
+            lh={1.2}
+            style={{ fontVariantNumeric: TABULAR_NUMS }}
+            data-testid="patient-count"
+          >
             {stats.data.total.toLocaleString('en-US')}
           </Text>
         ) : (
-          <Skeleton height={56} width={160} mt="xs" />
+          <Skeleton height={36} width={120} mt="xs" />
         )}
       </Card>
       <Card withBorder padding="lg">
@@ -62,10 +70,15 @@ export function Overview() {
               {PATIENT_STATUSES.map((status) => (
                 <UnstyledButton key={status} onClick={() => filterByStatus(status)}>
                   <Group gap="xs">
-                    <Text c={`${STATUS_COLORS[status]}.6`} fz="lg" lh={1}>
-                      ●
-                    </Text>
-                    <Text size="sm">
+                    {/* A shape, not a text glyph: the pale slice colors aren't for text. */}
+                    <Box
+                      aria-hidden
+                      w={10}
+                      h={10}
+                      bg={STATUS_COLORS[status].slice}
+                      style={{ borderRadius: '50%' }}
+                    />
+                    <Text size="sm" style={{ fontVariantNumeric: TABULAR_NUMS }}>
                       {STATUS_LABELS[status]}: {stats.data.byStatus[status].toLocaleString('en-US')}
                     </Text>
                   </Group>

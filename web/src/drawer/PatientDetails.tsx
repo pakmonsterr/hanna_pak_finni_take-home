@@ -84,9 +84,7 @@ export function PatientDetails({ patient, onEdit, onDelete }: PatientDetailsProp
         <Field label="Date added" value={formatDate(patient.createdAt)} />
       </SimpleGrid>
 
-      <Title order={3} size="h4">
-        History
-      </Title>
+      <Title order={3}>History</Title>
       {history.isPending && <Skeleton height={60} />}
       {history.isError && (
         <Group gap="xs">

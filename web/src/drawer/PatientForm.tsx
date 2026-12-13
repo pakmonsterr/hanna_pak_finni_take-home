@@ -33,6 +33,7 @@ import {
 import { api, ApiRequestError } from '../api/client';
 import { PATIENTS_KEY, patientKey } from '../api/queries';
 import { STATUS_LABELS } from '../status';
+import { COLORS } from '../theme';
 import { formatDate } from '../utils/format-date';
 import { parseDateInput } from '../utils/parse-date';
 import {
@@ -113,7 +114,7 @@ export function PatientForm({
     onSuccess: (saved) => {
       queryClient.setQueryData(patientKey(saved.id), saved);
       void queryClient.invalidateQueries({ queryKey: PATIENTS_KEY });
-      notifications.show({ color: 'green', message: 'Patient saved' });
+      notifications.show({ color: COLORS.success, message: 'Patient saved' });
       onDirtyChange(false);
       onSaved(saved);
     },

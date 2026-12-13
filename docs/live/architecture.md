@@ -19,21 +19,22 @@ An npm workspaces monorepo:
 
 ## Web app (`web/`)
 
-React 19 + Vite 8 + TypeScript, with Mantine 9 (default theme plus the contrast fixes in `src/theme.ts`, until theming), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/form` + `mantine-form-zod-resolver` (`zod4Resolver`) and `@mantine/dates` (`DateInput`, with dayjs) for the patient form, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
+React 19 + Vite 8 + TypeScript, with Mantine 9 (with Fakey's theme in `src/theme.ts` and `src/theme.css`; rules in `docs/live/design-standards.md`), Fontsource variable fonts (Bricolage Grotesque and Figtree, self-hosted), mantine-datatable for the table, `@mantine/charts` for the donut, `@mantine/form` + `mantine-form-zod-resolver` (`zod4Resolver`) and `@mantine/dates` (`DateInput`, with dayjs) for the patient form, `@mantine/notifications` for toasts and TanStack Query 5 for every API call. Behavior is in `docs/live/site-behavior.md`.
 
 | File | Contents |
 | ---- | -------- |
-| `index.html`, `src/main.tsx` | Entry point; imports the Mantine, charts, dates, notifications and mantine-datatable CSS. |
+| `index.html`, `src/main.tsx` | Entry point; imports the Mantine, charts, dates, notifications and mantine-datatable CSS, the two Fontsource fonts and `theme.css`. |
 | `src/providers.tsx` | `MantineProvider` (with `theme.ts`), `Notifications` and `QueryClientProvider` (queries retry once, no refetch on focus). |
-| `src/theme.ts` | The minimal WCAG AA contrast fixes found by the axe scan: primary shade 8 (white on blue.6 fails), "dimmed" text as gray.7, and a label for toasts' close button. Full theming is still deferred (`docs/plans/UI-theming.md`). |
-| `src/StatusBadge.tsx` | The status badge (table and drawer): light variant in the status color, with dark text for contrast. |
+| `src/theme.ts` | The Mantine theme: the `COLORS` tokens, fonts, type scale, the custom `ink` primary color (shade 8 filled), 8px radius, reduced motion, component defaults (badge, card, drawer, date input, warning alert, toast close label) and the CSS variables resolver (page, text, secondary text, border, error and focus colors). |
+| `src/theme.css` | Global rules the theme object can't express: the page background, the focus ring color and input borders. |
+| `src/StatusBadge.tsx` | The status badge (table and drawer): the status's soft fill with its dark text. |
 | `src/App.tsx` | The page, inside a `<main>` landmark: title, overview, table and the patient drawer. |
 | `src/api/client.ts` | Typed `fetch` client for `/api/v1` using shared's types: list, stats, get, history, create, update and delete (create and update take `confirmDuplicate`). Any failure throws `ApiRequestError` with the HTTP status (0 for network errors) and the API's error body (`null` if the response wasn't in the API's shape, e.g. the platform's HTML 400). |
 | `src/api/queries.ts` | `usePatientList` (keeps the previous page as placeholder data), `usePatientStats`, `usePatient` and `usePatientHistory`. Keys start with `['patients']`, so one invalidation after a write refetches everything; a delete removes that patient's detail and history queries instead of refetching them. |
 | `src/state/url-state.ts` | `useListQuery`: table state in the URL query string, parsed with shared's `ListQuerySchema`. Invalid or unknown parameters are dropped one by one; defaults are left out of the URL. No router: `useSyncExternalStore` over `location.search` and `popstate`. |
 | `src/utils/format-date.ts` | `DD-MMM-YYYY`. Calendar dates are read from their text (never shifted by time zone); timestamps use the viewer's local date. |
 | `src/utils/use-error-toast.tsx` | A persistent error toast with Retry while a query fails. |
-| `src/status.ts` | Status labels and the status → color map shared by the donut and badges. |
+| `src/status.ts` | Status labels and `STATUS_COLORS` (fill, text and slice per status), shared by the donut and badges. |
 | `src/overview/Overview.tsx` | Patient Count and the donut with a clickable legend. |
 | `src/utils/parse-date.ts` | Parses typed dates of birth (`DD-MMM-YYYY` or `YYYY-MM-DD`) into `YYYY-MM-DD`, rejecting impossible dates. |
 | `src/drawer/` | `PatientDrawer` (modes, discard and delete dialogs), `PatientDetails` (view + history: one entry per save, with field changes shown as old → new), `PatientForm` (create/edit, duplicate and conflict handling), `form-values.ts` (form ↔ API bodies; PATCH sends only changed fields + `version`). |

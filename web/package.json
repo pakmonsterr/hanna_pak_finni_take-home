@@ -25,6 +25,8 @@
   },
   "dependencies": {
     "@fakey/shared": "0.0.0",
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@fontsource-variable/figtree": "5.3.1",
     "@mantine/charts": "9.9.1",
     "@mantine/core": "9.9.1",
     "@mantine/dates": "9.9.1",
